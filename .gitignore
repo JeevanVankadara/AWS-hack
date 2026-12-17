@@ -1,1 +1,4 @@
 frontend/node_modules
+backend-aws/lambda/api/node_modules
+backend-aws/.aws-sam
+.DS_Store
