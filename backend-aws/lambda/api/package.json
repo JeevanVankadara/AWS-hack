@@ -11,13 +11,13 @@
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1192.0",
-    "@aws-sdk/lib-dynamodb": "^3.1192.0"
+    "@aws-sdk/lib-dynamodb": "^3.1192.0",
+    "esbuild": "^0.28.2"
   },
   "devDependencies": {
     "@types/aws-lambda": "^8.10.165",
     "@types/node": "^22.0.0",
     "aws-sdk-client-mock": "^4.1.0",
-    "esbuild": "^0.28.2",
     "typescript": "~6.0.3",
     "vitest": "^3.2.7"
   }
