@@ -5,7 +5,7 @@ import { toMarriage } from '../../lib/marriages';
 import { json, notFound, pathParam, withErrors } from '../../lib/response';
 import type { AuthedEvent, FamilyItem, MarriageItem } from '../../lib/types';
 
-/** GET /marriages/{marriageId} — anyone in the marriage can view it, with their role and family. */
+/** GET /marriages/{marriageId} — anyone in the marriage can view it, with their role and their own family. */
 export const handler = withErrors(async (event: AuthedEvent) => {
   const userId = getUserId(event);
   const marriageId = pathParam(event, 'marriageId');
@@ -20,6 +20,8 @@ export const handler = withErrors(async (event: AuthedEvent) => {
 
   return json(200, {
     marriage: { ...toMarriage(marriage), role: roleOf(member, family) },
-    family: family ? { familyId: family.familyId, name: family.name } : null,
+    // The family the signed-in user belongs to. null for the organiser, who is in no family.
+    // To see every family, the organiser uses GET /marriages/{marriageId}/families.
+    myFamily: family ? { familyId: family.familyId, name: family.name } : null,
   });
 });

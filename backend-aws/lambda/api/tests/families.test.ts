@@ -37,6 +37,28 @@ beforeEach(() => {
   ddbMock.on(GetCommand).resolves({});
 });
 
+describe('GET /marriages/{marriageId}', () => {
+  const marriage = { PK, SK: 'META', entity: 'Marriage', marriageId: 'm1', title: 'T', brideName: 'B', groomName: 'G', date: '2099-01-01', createdAt: '', updatedAt: '' };
+
+  it('gives a guest their own family as myFamily', async () => {
+    asGuestOf('f1');
+    ddbMock.on(GetCommand, { Key: { PK, SK: 'META' } }).resolves({ Item: marriage });
+    ddbMock.on(GetCommand, familyKey('f1')).resolves({ Item: family('f1', 'user-123') });
+    const body = parse(await getMarriage(makeEvent({ params: { marriageId: 'm1' } })));
+    expect(body.myFamily).toEqual({ familyId: 'f1', name: 'Family f1' });
+    expect(body.marriage.role).toBe('head');
+    expect(body).not.toHaveProperty('family');
+  });
+
+  it('gives the organiser myFamily: null', async () => {
+    asOrganiser();
+    ddbMock.on(GetCommand, { Key: { PK, SK: 'META' } }).resolves({ Item: marriage });
+    const body = parse(await getMarriage(makeEvent({ params: { marriageId: 'm1' } })));
+    expect(body.myFamily).toBeNull();
+    expect(body.marriage.role).toBe('organiser');
+  });
+});
+
 describe('who can do what', () => {
   it('someone outside the marriage gets 404, not a hint that it exists', async () => {
     const res = await getMarriage(makeEvent({ params: { marriageId: 'm1' } }));

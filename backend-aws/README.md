@@ -16,7 +16,7 @@ AWS SAM stack: Cognito (organiser login) + HTTP API (JWT-protected) + Lambda (Ty
 |---|---|---|---|---|
 | POST | `/marriages` | Organiser account | `{ brideName, groomName, date: "YYYY-MM-DD", title? }` | `201 { marriage }` |
 | GET | `/marriages` | Anyone | — | `200 { marriages: [...] }` (each with `role`, soonest first) |
-| GET | `/marriages/{marriageId}` | In the marriage | — | `200 { marriage, family }` |
+| GET | `/marriages/{marriageId}` | In the marriage | — | `200 { marriage, myFamily }` (`myFamily` is the caller's own family; `null` for the organiser) |
 | POST | `/marriages/{marriageId}/families` | Organiser | `{ name }` | `201 { family }` (includes `joinCode`) |
 | GET | `/marriages/{marriageId}/families` | Organiser | — | `200 { families: [...] }` with head, people, clashes |
 | GET | `/marriages/{marriageId}/families/{familyId}` | Head or organiser | — | `200 { family }` |
