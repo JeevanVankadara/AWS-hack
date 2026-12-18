@@ -269,6 +269,30 @@ Resources:
         EntryPoints:
           - src/handlers/families/get.ts
 
+  UpdateFamilyFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/api/
+      Handler: update.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AppTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /marriages/{marriageId}/families/{familyId}
+            Method: PUT
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Target: es2022
+        Minify: true
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/families/update.ts
+
   JoinFamilyFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -412,6 +436,30 @@ Resources:
         Sourcemap: true
         EntryPoints:
           - src/handlers/clashes/delete.ts
+
+  GetHallFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/api/
+      Handler: get.handler
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref AppTable
+      Events:
+        Get:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /hall
+            Method: GET
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Target: es2022
+        Minify: true
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/hall/get.ts
 
 Outputs:
   ApiUrl:

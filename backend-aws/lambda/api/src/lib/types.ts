@@ -71,11 +71,21 @@ export interface MemberItem extends Keys {
 // ---------- Family: PK = MARRIAGE#<id>, SK = FAMILY#<familyId> ----------
 // GSI1PK = JOIN#<code> finds the family from its join link. The code is stored only there.
 
+/** Which side of the wedding a family is from. null = not set yet. */
+export type FamilySide = 'bride' | 'groom';
+
+/** Whether the family is coming. New families start at "yes". */
+export type FamilyRsvp = 'yes' | 'no';
+
 export interface FamilyItem extends Keys {
   entity: 'Family';
   marriageId: string;
   familyId: string;
   name: string;
+  /** Saved as null until someone sets it. Older items may not have it at all. */
+  side?: FamilySide | null;
+  /** Older items may not have it; they count as "yes". */
+  rsvp?: FamilyRsvp;
   /** Set once, by the first person who joins. */
   headUserId?: string;
   GSI1PK: string;
@@ -87,6 +97,10 @@ export interface FamilyItem extends Keys {
 export interface Family {
   familyId: string;
   name: string;
+  side: FamilySide | null;
+  rsvp: FamilyRsvp;
+  /** True once at least one person has joined through the link (the head). */
+  joined: boolean;
   joinCode: string;
   createdAt: string;
   updatedAt: string;

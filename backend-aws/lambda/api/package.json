@@ -6,7 +6,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check": "npm run typecheck && npm test"
+    "check": "npm run typecheck && npm test",
+    "seed:hall": "esbuild scripts/seed-hall.ts --bundle --platform=node --format=cjs --outfile=node_modules/.cache/seed-hall.cjs --log-level=warning && node node_modules/.cache/seed-hall.cjs"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1192.0",

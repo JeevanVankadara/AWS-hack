@@ -10,6 +10,7 @@ import {
 } from '@aws-sdk/lib-dynamodb';
 import { handler as createFamily } from '../src/handlers/families/create';
 import { handler as listFamilies } from '../src/handlers/families/list';
+import { handler as updateFamily } from '../src/handlers/families/update';
 import { handler as getMarriage } from '../src/handlers/marriages/get';
 import { handler as createPerson } from '../src/handlers/people/create';
 import { handler as updatePerson } from '../src/handlers/people/update';
@@ -100,6 +101,33 @@ describe('families', () => {
     const item = ddbMock.commandCalls(PutCommand)[0]!.args[0].input.Item!;
     expect(item).toMatchObject({ PK, entity: 'Family', GSI1PK: `JOIN#${f.joinCode}`, GSI1SK: 'FAMILY' });
     expect(item).not.toHaveProperty('joinCode');
+    // No side sent: saved as an explicit null.
+    expect(item.side).toBeNull();
+    expect(f.side).toBeNull();
+  });
+
+  it.each(['bride', 'groom'])('organiser can set side "%s" when adding a family', async (side) => {
+    asOrganiser();
+    ddbMock.on(PutCommand).resolves({});
+    const res = await createFamily(makeEvent({ body: { name: 'Mehta', side }, params: { marriageId: 'm1' } }));
+    expect(res.statusCode).toBe(201);
+    expect(parse(res).family.side).toBe(side);
+    expect(ddbMock.commandCalls(PutCommand)[0]!.args[0].input.Item!.side).toBe(side);
+  });
+
+  it.each([['Bride'], ['both'], [1]])('rejects side %j', async (side) => {
+    asOrganiser();
+    const res = await createFamily(makeEvent({ body: { name: 'Mehta', side }, params: { marriageId: 'm1' } }));
+    expect(res.statusCode).toBe(400);
+    expect(parse(res).error.details).toEqual({ side: 'Must be "bride", "groom" or null' });
+  });
+
+  it('reports a family saved before side existed as side: null', async () => {
+    asOrganiser();
+    const { side: _omit, ...old } = { ...family('f1'), side: undefined };
+    ddbMock.on(QueryCommand).resolves({ Items: [old] });
+    const { families } = parse(await listFamilies(makeEvent({ params: { marriageId: 'm1' } })));
+    expect(families[0].side).toBeNull();
   });
 
   it('organiser sees every family with its head, people and clashes from one query', async () => {
@@ -130,6 +158,119 @@ describe('families', () => {
     ]);
     expect(families[0].people[0]).not.toHaveProperty('userId');
     expect(families[1]).toMatchObject({ head: null, people: [], clashesWith: [] });
+  });
+});
+
+describe('rsvp', () => {
+  const list = (query?: Record<string, string>) =>
+    listFamilies({ ...makeEvent({ params: { marriageId: 'm1' } }), queryStringParameters: query });
+  const person = (familyId: string, id: string) => ({ PK, SK: `PERSON#${familyId}#${id}`, entity: 'Person', familyId, personId: id, name: id, elder: false, wheelchair: false, createdAt: id });
+
+  beforeEach(() => {
+    asOrganiser();
+    ddbMock.on(QueryCommand).resolves({
+      Items: [
+        { ...family('f1', 'u-ravi'), rsvp: 'yes' },                       // joined, coming
+        { ...family('f2', 'u-mehta'), rsvp: 'no', createdAt: '2026-12-18T00:00:03.000Z' }, // joined, not coming
+        { ...family('f3'), createdAt: '2026-12-18T00:00:04.000Z' },       // nobody joined, old item without rsvp
+        person('f1', 'p1'), person('f1', 'p2'), person('f2', 'p3'),
+      ],
+    });
+  });
+
+  it('new families start at rsvp "yes"', async () => {
+    ddbMock.on(PutCommand).resolves({});
+    const res = await createFamily(makeEvent({ body: { name: 'Mehta' }, params: { marriageId: 'm1' } }));
+    expect(parse(res).family).toMatchObject({ rsvp: 'yes', joined: false });
+    expect(ddbMock.commandCalls(PutCommand)[0]!.args[0].input.Item!.rsvp).toBe('yes');
+  });
+
+  it('without filters returns every family, with rsvp and joined', async () => {
+    const body = parse(await list());
+    expect(body.families.map((f: any) => [f.familyId, f.rsvp, f.joined])).toEqual([
+      ['f1', 'yes', true],
+      ['f2', 'no', true],
+      ['f3', 'yes', false],
+    ]);
+    expect(body.summary).toEqual({ families: 3, people: 3 });
+  });
+
+  it('?joined=true&rsvp=yes returns families that joined and are coming', async () => {
+    const body = parse(await list({ joined: 'true', rsvp: 'yes' }));
+    expect(body.families.map((f: any) => f.familyId)).toEqual(['f1']);
+    expect(body.summary).toEqual({ families: 1, people: 2 });
+  });
+
+  it('?rsvp=no returns families that are not coming', async () => {
+    const body = parse(await list({ rsvp: 'no' }));
+    expect(body.families.map((f: any) => f.familyId)).toEqual(['f2']);
+  });
+
+  it('rejects bad filter values', async () => {
+    const res = await list({ rsvp: 'Yes', joined: 'yes' });
+    expect(res.statusCode).toBe(400);
+    expect(parse(res).error.details).toEqual({ rsvp: 'Must be "yes" or "no"', joined: 'Must be "true" or "false"' });
+  });
+
+  it('head can say the family is not coming', async () => {
+    ddbMock.reset();
+    process.env.TABLE_NAME = 'test-table';
+    ddbMock.on(GetCommand).resolves({});
+    asGuestOf('f1');
+    ddbMock.on(GetCommand, familyKey('f1')).resolves({ Item: family('f1', 'user-123') });
+    ddbMock.on(UpdateCommand).resolves({ Attributes: { ...family('f1', 'user-123'), rsvp: 'no' } });
+    const res = await updateFamily(makeEvent({ body: { rsvp: 'no' }, params: p() }));
+    expect(res.statusCode).toBe(200);
+    expect(parse(res).family.rsvp).toBe('no');
+    expect(ddbMock.commandCalls(UpdateCommand)[0]!.args[0].input.ExpressionAttributeValues![':rsvp']).toBe('no');
+  });
+
+  it('rsvp must be "yes" or "no"', async () => {
+    ddbMock.reset();
+    process.env.TABLE_NAME = 'test-table';
+    ddbMock.on(GetCommand).resolves({});
+    asGuestOf('f1');
+    ddbMock.on(GetCommand, familyKey('f1')).resolves({ Item: family('f1', 'user-123') });
+    const res = await updateFamily(makeEvent({ body: { rsvp: 'maybe' }, params: p() }));
+    expect(res.statusCode).toBe(400);
+    expect(parse(res).error.details).toEqual({ rsvp: 'Must be "yes" or "no"' });
+  });
+});
+
+describe('PUT /marriages/{marriageId}/families/{familyId}', () => {
+  const edit = (body: unknown) => updateFamily(makeEvent({ body, params: p() }));
+
+  beforeEach(() => {
+    asGuestOf('f1');
+    ddbMock.on(GetCommand, familyKey('f1')).resolves({ Item: family('f1', 'user-123') });
+  });
+
+  it('head sets the side', async () => {
+    ddbMock.on(UpdateCommand).resolves({ Attributes: { ...family('f1', 'user-123'), side: 'groom' } });
+    const res = await edit({ side: 'groom' });
+    expect(res.statusCode).toBe(200);
+    expect(parse(res).family.side).toBe('groom');
+    const input = ddbMock.commandCalls(UpdateCommand)[0]!.args[0].input;
+    expect(input.UpdateExpression).toBe('SET #side = :side, #updatedAt = :updatedAt');
+    expect(input.ExpressionAttributeValues![':side']).toBe('groom');
+  });
+
+  it('side: null clears it', async () => {
+    ddbMock.on(UpdateCommand).resolves({ Attributes: { ...family('f1', 'user-123'), side: null } });
+    const res = await edit({ side: null });
+    expect(res.statusCode).toBe(200);
+    expect(ddbMock.commandCalls(UpdateCommand)[0]!.args[0].input.ExpressionAttributeValues![':side']).toBeNull();
+  });
+
+  it('needs at least one field', async () => {
+    const res = await edit({});
+    expect(res.statusCode).toBe(400);
+    expect(ddbMock.commandCalls(UpdateCommand)).toHaveLength(0);
+  });
+
+  it('a plain member cannot edit the family', async () => {
+    ddbMock.on(GetCommand, familyKey('f1')).resolves({ Item: family('f1', 'someone-else') });
+    expect((await edit({ side: 'bride' })).statusCode).toBe(403);
   });
 });
 

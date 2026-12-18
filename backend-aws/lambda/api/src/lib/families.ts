@@ -1,6 +1,32 @@
 import { keys } from './db';
 import { FieldErrors, readBool, readText, type Body } from './validate';
-import type { ClashItem, Family, FamilyItem, Person, PersonInput, PersonItem } from './types';
+import type { ClashItem, Family, FamilyItem, FamilyRsvp, FamilySide, Person, PersonInput, PersonItem } from './types';
+
+const SIDES: readonly FamilySide[] = ['bride', 'groom'];
+
+/**
+ * Reads the optional "side" field.
+ * Returns undefined when it was not sent (leave it unchanged), null to clear it, or "bride" / "groom".
+ */
+export function readSide(body: Body, errors: FieldErrors): FamilySide | null | undefined {
+  if (!('side' in body)) return undefined;
+  const v = body.side;
+  if (v === null) return null;
+  if (typeof v === 'string' && (SIDES as readonly string[]).includes(v)) return v as FamilySide;
+  errors.add('side', 'Must be "bride", "groom" or null');
+  return undefined;
+}
+
+export const RSVPS: readonly FamilyRsvp[] = ['yes', 'no'];
+
+/** Reads the optional "rsvp" field: "yes" or "no". Returns undefined when it was not sent. */
+export function readRsvp(body: Body, errors: FieldErrors): FamilyRsvp | undefined {
+  if (!('rsvp' in body)) return undefined;
+  const v = body.rsvp;
+  if (typeof v === 'string' && (RSVPS as readonly string[]).includes(v)) return v as FamilyRsvp;
+  errors.add('rsvp', 'Must be "yes" or "no"');
+  return undefined;
+}
 
 /** The join code lives only in the family's GSI1PK ("JOIN#<code>"). */
 export function joinCodeOf(item: FamilyItem): string {
@@ -11,6 +37,9 @@ export function toFamily(item: FamilyItem): Family {
   return {
     familyId: item.familyId,
     name: item.name,
+    side: item.side ?? null,
+    rsvp: item.rsvp ?? 'yes',
+    joined: Boolean(item.headUserId),
     joinCode: joinCodeOf(item),
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,

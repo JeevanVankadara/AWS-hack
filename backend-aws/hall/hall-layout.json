@@ -1,0 +1,3024 @@
+{
+  "hallId": "main",
+  "name": "Main hall",
+  "units": "Layout units: x grows to the right, y grows away from the stage. Draw with an SVG viewBox of width x height.",
+  "width": 680,
+  "height": 640,
+  "walls": {
+    "x": 60,
+    "y": 8,
+    "width": 560,
+    "height": 596
+  },
+  "stage": {
+    "x": 150,
+    "y": 22,
+    "width": 380,
+    "height": 36
+  },
+  "windows": [
+    {
+      "wall": "left",
+      "x": 60,
+      "y1": 8,
+      "y2": 604
+    },
+    {
+      "wall": "right",
+      "x": 620,
+      "y1": 8,
+      "y2": 604
+    }
+  ],
+  "doors": [
+    {
+      "x": 100,
+      "y": 604,
+      "width": 40
+    },
+    {
+      "x": 320,
+      "y": 604,
+      "width": 40
+    },
+    {
+      "x": 540,
+      "y": 604,
+      "width": 40
+    }
+  ],
+  "rows": [
+    {
+      "label": "A",
+      "shape": "round",
+      "y": 112
+    },
+    {
+      "label": "B",
+      "shape": "rectangle",
+      "y": 182
+    },
+    {
+      "label": "C",
+      "shape": "round",
+      "y": 252
+    },
+    {
+      "label": "D",
+      "shape": "round",
+      "y": 332
+    },
+    {
+      "label": "E",
+      "shape": "rectangle",
+      "y": 402
+    },
+    {
+      "label": "F",
+      "shape": "round",
+      "y": 472
+    },
+    {
+      "label": "G",
+      "shape": "round",
+      "y": 552
+    }
+  ],
+  "warmthScale": {
+    "min": 0,
+    "max": 4,
+    "meaning": "0 = coldest, next to the window walls; 4 = warmest, the middle of the hall"
+  },
+  "tables": [
+    {
+      "tableId": "T01",
+      "number": 1,
+      "row": "A",
+      "shape": "round",
+      "x": 110,
+      "y": 112,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 0,
+      "seats": [
+        {
+          "seatId": "T01-S01",
+          "number": 1,
+          "x": 110,
+          "y": 84
+        },
+        {
+          "seatId": "T01-S02",
+          "number": 2,
+          "x": 126,
+          "y": 89
+        },
+        {
+          "seatId": "T01-S03",
+          "number": 3,
+          "x": 137,
+          "y": 103
+        },
+        {
+          "seatId": "T01-S04",
+          "number": 4,
+          "x": 137,
+          "y": 121
+        },
+        {
+          "seatId": "T01-S05",
+          "number": 5,
+          "x": 126,
+          "y": 135
+        },
+        {
+          "seatId": "T01-S06",
+          "number": 6,
+          "x": 110,
+          "y": 140
+        },
+        {
+          "seatId": "T01-S07",
+          "number": 7,
+          "x": 94,
+          "y": 135
+        },
+        {
+          "seatId": "T01-S08",
+          "number": 8,
+          "x": 83,
+          "y": 121
+        },
+        {
+          "seatId": "T01-S09",
+          "number": 9,
+          "x": 83,
+          "y": 103
+        },
+        {
+          "seatId": "T01-S10",
+          "number": 10,
+          "x": 94,
+          "y": 89
+        }
+      ]
+    },
+    {
+      "tableId": "T02",
+      "number": 2,
+      "row": "A",
+      "shape": "round",
+      "x": 202,
+      "y": 112,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 2,
+      "seats": [
+        {
+          "seatId": "T02-S01",
+          "number": 1,
+          "x": 202,
+          "y": 84
+        },
+        {
+          "seatId": "T02-S02",
+          "number": 2,
+          "x": 218,
+          "y": 89
+        },
+        {
+          "seatId": "T02-S03",
+          "number": 3,
+          "x": 229,
+          "y": 103
+        },
+        {
+          "seatId": "T02-S04",
+          "number": 4,
+          "x": 229,
+          "y": 121
+        },
+        {
+          "seatId": "T02-S05",
+          "number": 5,
+          "x": 218,
+          "y": 135
+        },
+        {
+          "seatId": "T02-S06",
+          "number": 6,
+          "x": 202,
+          "y": 140
+        },
+        {
+          "seatId": "T02-S07",
+          "number": 7,
+          "x": 186,
+          "y": 135
+        },
+        {
+          "seatId": "T02-S08",
+          "number": 8,
+          "x": 175,
+          "y": 121
+        },
+        {
+          "seatId": "T02-S09",
+          "number": 9,
+          "x": 175,
+          "y": 103
+        },
+        {
+          "seatId": "T02-S10",
+          "number": 10,
+          "x": 186,
+          "y": 89
+        }
+      ]
+    },
+    {
+      "tableId": "T03",
+      "number": 3,
+      "row": "A",
+      "shape": "round",
+      "x": 294,
+      "y": 112,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 4,
+      "seats": [
+        {
+          "seatId": "T03-S01",
+          "number": 1,
+          "x": 294,
+          "y": 84
+        },
+        {
+          "seatId": "T03-S02",
+          "number": 2,
+          "x": 310,
+          "y": 89
+        },
+        {
+          "seatId": "T03-S03",
+          "number": 3,
+          "x": 321,
+          "y": 103
+        },
+        {
+          "seatId": "T03-S04",
+          "number": 4,
+          "x": 321,
+          "y": 121
+        },
+        {
+          "seatId": "T03-S05",
+          "number": 5,
+          "x": 310,
+          "y": 135
+        },
+        {
+          "seatId": "T03-S06",
+          "number": 6,
+          "x": 294,
+          "y": 140
+        },
+        {
+          "seatId": "T03-S07",
+          "number": 7,
+          "x": 278,
+          "y": 135
+        },
+        {
+          "seatId": "T03-S08",
+          "number": 8,
+          "x": 267,
+          "y": 121
+        },
+        {
+          "seatId": "T03-S09",
+          "number": 9,
+          "x": 267,
+          "y": 103
+        },
+        {
+          "seatId": "T03-S10",
+          "number": 10,
+          "x": 278,
+          "y": 89
+        }
+      ]
+    },
+    {
+      "tableId": "T04",
+      "number": 4,
+      "row": "A",
+      "shape": "round",
+      "x": 386,
+      "y": 112,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 4,
+      "seats": [
+        {
+          "seatId": "T04-S01",
+          "number": 1,
+          "x": 386,
+          "y": 84
+        },
+        {
+          "seatId": "T04-S02",
+          "number": 2,
+          "x": 402,
+          "y": 89
+        },
+        {
+          "seatId": "T04-S03",
+          "number": 3,
+          "x": 413,
+          "y": 103
+        },
+        {
+          "seatId": "T04-S04",
+          "number": 4,
+          "x": 413,
+          "y": 121
+        },
+        {
+          "seatId": "T04-S05",
+          "number": 5,
+          "x": 402,
+          "y": 135
+        },
+        {
+          "seatId": "T04-S06",
+          "number": 6,
+          "x": 386,
+          "y": 140
+        },
+        {
+          "seatId": "T04-S07",
+          "number": 7,
+          "x": 370,
+          "y": 135
+        },
+        {
+          "seatId": "T04-S08",
+          "number": 8,
+          "x": 359,
+          "y": 121
+        },
+        {
+          "seatId": "T04-S09",
+          "number": 9,
+          "x": 359,
+          "y": 103
+        },
+        {
+          "seatId": "T04-S10",
+          "number": 10,
+          "x": 370,
+          "y": 89
+        }
+      ]
+    },
+    {
+      "tableId": "T05",
+      "number": 5,
+      "row": "A",
+      "shape": "round",
+      "x": 478,
+      "y": 112,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 2,
+      "seats": [
+        {
+          "seatId": "T05-S01",
+          "number": 1,
+          "x": 478,
+          "y": 84
+        },
+        {
+          "seatId": "T05-S02",
+          "number": 2,
+          "x": 494,
+          "y": 89
+        },
+        {
+          "seatId": "T05-S03",
+          "number": 3,
+          "x": 505,
+          "y": 103
+        },
+        {
+          "seatId": "T05-S04",
+          "number": 4,
+          "x": 505,
+          "y": 121
+        },
+        {
+          "seatId": "T05-S05",
+          "number": 5,
+          "x": 494,
+          "y": 135
+        },
+        {
+          "seatId": "T05-S06",
+          "number": 6,
+          "x": 478,
+          "y": 140
+        },
+        {
+          "seatId": "T05-S07",
+          "number": 7,
+          "x": 462,
+          "y": 135
+        },
+        {
+          "seatId": "T05-S08",
+          "number": 8,
+          "x": 451,
+          "y": 121
+        },
+        {
+          "seatId": "T05-S09",
+          "number": 9,
+          "x": 451,
+          "y": 103
+        },
+        {
+          "seatId": "T05-S10",
+          "number": 10,
+          "x": 462,
+          "y": 89
+        }
+      ]
+    },
+    {
+      "tableId": "T06",
+      "number": 6,
+      "row": "A",
+      "shape": "round",
+      "x": 570,
+      "y": 112,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 0,
+      "seats": [
+        {
+          "seatId": "T06-S01",
+          "number": 1,
+          "x": 570,
+          "y": 84
+        },
+        {
+          "seatId": "T06-S02",
+          "number": 2,
+          "x": 586,
+          "y": 89
+        },
+        {
+          "seatId": "T06-S03",
+          "number": 3,
+          "x": 597,
+          "y": 103
+        },
+        {
+          "seatId": "T06-S04",
+          "number": 4,
+          "x": 597,
+          "y": 121
+        },
+        {
+          "seatId": "T06-S05",
+          "number": 5,
+          "x": 586,
+          "y": 135
+        },
+        {
+          "seatId": "T06-S06",
+          "number": 6,
+          "x": 570,
+          "y": 140
+        },
+        {
+          "seatId": "T06-S07",
+          "number": 7,
+          "x": 554,
+          "y": 135
+        },
+        {
+          "seatId": "T06-S08",
+          "number": 8,
+          "x": 543,
+          "y": 121
+        },
+        {
+          "seatId": "T06-S09",
+          "number": 9,
+          "x": 543,
+          "y": 103
+        },
+        {
+          "seatId": "T06-S10",
+          "number": 10,
+          "x": 554,
+          "y": 89
+        }
+      ]
+    },
+    {
+      "tableId": "T07",
+      "number": 7,
+      "row": "B",
+      "shape": "rectangle",
+      "x": 156,
+      "y": 182,
+      "width": 66,
+      "height": 18,
+      "capacity": 10,
+      "warmth": 1,
+      "seats": [
+        {
+          "seatId": "T07-S01",
+          "number": 1,
+          "x": 130,
+          "y": 164
+        },
+        {
+          "seatId": "T07-S02",
+          "number": 2,
+          "x": 143,
+          "y": 164
+        },
+        {
+          "seatId": "T07-S03",
+          "number": 3,
+          "x": 156,
+          "y": 164
+        },
+        {
+          "seatId": "T07-S04",
+          "number": 4,
+          "x": 169,
+          "y": 164
+        },
+        {
+          "seatId": "T07-S05",
+          "number": 5,
+          "x": 182,
+          "y": 164
+        },
+        {
+          "seatId": "T07-S06",
+          "number": 6,
+          "x": 182,
+          "y": 200
+        },
+        {
+          "seatId": "T07-S07",
+          "number": 7,
+          "x": 169,
+          "y": 200
+        },
+        {
+          "seatId": "T07-S08",
+          "number": 8,
+          "x": 156,
+          "y": 200
+        },
+        {
+          "seatId": "T07-S09",
+          "number": 9,
+          "x": 143,
+          "y": 200
+        },
+        {
+          "seatId": "T07-S10",
+          "number": 10,
+          "x": 130,
+          "y": 200
+        }
+      ]
+    },
+    {
+      "tableId": "T08",
+      "number": 8,
+      "row": "B",
+      "shape": "rectangle",
+      "x": 248,
+      "y": 182,
+      "width": 66,
+      "height": 18,
+      "capacity": 10,
+      "warmth": 3,
+      "seats": [
+        {
+          "seatId": "T08-S01",
+          "number": 1,
+          "x": 222,
+          "y": 164
+        },
+        {
+          "seatId": "T08-S02",
+          "number": 2,
+          "x": 235,
+          "y": 164
+        },
+        {
+          "seatId": "T08-S03",
+          "number": 3,
+          "x": 248,
+          "y": 164
+        },
+        {
+          "seatId": "T08-S04",
+          "number": 4,
+          "x": 261,
+          "y": 164
+        },
+        {
+          "seatId": "T08-S05",
+          "number": 5,
+          "x": 274,
+          "y": 164
+        },
+        {
+          "seatId": "T08-S06",
+          "number": 6,
+          "x": 274,
+          "y": 200
+        },
+        {
+          "seatId": "T08-S07",
+          "number": 7,
+          "x": 261,
+          "y": 200
+        },
+        {
+          "seatId": "T08-S08",
+          "number": 8,
+          "x": 248,
+          "y": 200
+        },
+        {
+          "seatId": "T08-S09",
+          "number": 9,
+          "x": 235,
+          "y": 200
+        },
+        {
+          "seatId": "T08-S10",
+          "number": 10,
+          "x": 222,
+          "y": 200
+        }
+      ]
+    },
+    {
+      "tableId": "T09",
+      "number": 9,
+      "row": "B",
+      "shape": "rectangle",
+      "x": 340,
+      "y": 182,
+      "width": 66,
+      "height": 18,
+      "capacity": 10,
+      "warmth": 4,
+      "seats": [
+        {
+          "seatId": "T09-S01",
+          "number": 1,
+          "x": 314,
+          "y": 164
+        },
+        {
+          "seatId": "T09-S02",
+          "number": 2,
+          "x": 327,
+          "y": 164
+        },
+        {
+          "seatId": "T09-S03",
+          "number": 3,
+          "x": 340,
+          "y": 164
+        },
+        {
+          "seatId": "T09-S04",
+          "number": 4,
+          "x": 353,
+          "y": 164
+        },
+        {
+          "seatId": "T09-S05",
+          "number": 5,
+          "x": 366,
+          "y": 164
+        },
+        {
+          "seatId": "T09-S06",
+          "number": 6,
+          "x": 366,
+          "y": 200
+        },
+        {
+          "seatId": "T09-S07",
+          "number": 7,
+          "x": 353,
+          "y": 200
+        },
+        {
+          "seatId": "T09-S08",
+          "number": 8,
+          "x": 340,
+          "y": 200
+        },
+        {
+          "seatId": "T09-S09",
+          "number": 9,
+          "x": 327,
+          "y": 200
+        },
+        {
+          "seatId": "T09-S10",
+          "number": 10,
+          "x": 314,
+          "y": 200
+        }
+      ]
+    },
+    {
+      "tableId": "T10",
+      "number": 10,
+      "row": "B",
+      "shape": "rectangle",
+      "x": 432,
+      "y": 182,
+      "width": 66,
+      "height": 18,
+      "capacity": 10,
+      "warmth": 3,
+      "seats": [
+        {
+          "seatId": "T10-S01",
+          "number": 1,
+          "x": 406,
+          "y": 164
+        },
+        {
+          "seatId": "T10-S02",
+          "number": 2,
+          "x": 419,
+          "y": 164
+        },
+        {
+          "seatId": "T10-S03",
+          "number": 3,
+          "x": 432,
+          "y": 164
+        },
+        {
+          "seatId": "T10-S04",
+          "number": 4,
+          "x": 445,
+          "y": 164
+        },
+        {
+          "seatId": "T10-S05",
+          "number": 5,
+          "x": 458,
+          "y": 164
+        },
+        {
+          "seatId": "T10-S06",
+          "number": 6,
+          "x": 458,
+          "y": 200
+        },
+        {
+          "seatId": "T10-S07",
+          "number": 7,
+          "x": 445,
+          "y": 200
+        },
+        {
+          "seatId": "T10-S08",
+          "number": 8,
+          "x": 432,
+          "y": 200
+        },
+        {
+          "seatId": "T10-S09",
+          "number": 9,
+          "x": 419,
+          "y": 200
+        },
+        {
+          "seatId": "T10-S10",
+          "number": 10,
+          "x": 406,
+          "y": 200
+        }
+      ]
+    },
+    {
+      "tableId": "T11",
+      "number": 11,
+      "row": "B",
+      "shape": "rectangle",
+      "x": 524,
+      "y": 182,
+      "width": 66,
+      "height": 18,
+      "capacity": 10,
+      "warmth": 1,
+      "seats": [
+        {
+          "seatId": "T11-S01",
+          "number": 1,
+          "x": 498,
+          "y": 164
+        },
+        {
+          "seatId": "T11-S02",
+          "number": 2,
+          "x": 511,
+          "y": 164
+        },
+        {
+          "seatId": "T11-S03",
+          "number": 3,
+          "x": 524,
+          "y": 164
+        },
+        {
+          "seatId": "T11-S04",
+          "number": 4,
+          "x": 537,
+          "y": 164
+        },
+        {
+          "seatId": "T11-S05",
+          "number": 5,
+          "x": 550,
+          "y": 164
+        },
+        {
+          "seatId": "T11-S06",
+          "number": 6,
+          "x": 550,
+          "y": 200
+        },
+        {
+          "seatId": "T11-S07",
+          "number": 7,
+          "x": 537,
+          "y": 200
+        },
+        {
+          "seatId": "T11-S08",
+          "number": 8,
+          "x": 524,
+          "y": 200
+        },
+        {
+          "seatId": "T11-S09",
+          "number": 9,
+          "x": 511,
+          "y": 200
+        },
+        {
+          "seatId": "T11-S10",
+          "number": 10,
+          "x": 498,
+          "y": 200
+        }
+      ]
+    },
+    {
+      "tableId": "T12",
+      "number": 12,
+      "row": "C",
+      "shape": "round",
+      "x": 110,
+      "y": 252,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 0,
+      "seats": [
+        {
+          "seatId": "T12-S01",
+          "number": 1,
+          "x": 110,
+          "y": 224
+        },
+        {
+          "seatId": "T12-S02",
+          "number": 2,
+          "x": 126,
+          "y": 229
+        },
+        {
+          "seatId": "T12-S03",
+          "number": 3,
+          "x": 137,
+          "y": 243
+        },
+        {
+          "seatId": "T12-S04",
+          "number": 4,
+          "x": 137,
+          "y": 261
+        },
+        {
+          "seatId": "T12-S05",
+          "number": 5,
+          "x": 126,
+          "y": 275
+        },
+        {
+          "seatId": "T12-S06",
+          "number": 6,
+          "x": 110,
+          "y": 280
+        },
+        {
+          "seatId": "T12-S07",
+          "number": 7,
+          "x": 94,
+          "y": 275
+        },
+        {
+          "seatId": "T12-S08",
+          "number": 8,
+          "x": 83,
+          "y": 261
+        },
+        {
+          "seatId": "T12-S09",
+          "number": 9,
+          "x": 83,
+          "y": 243
+        },
+        {
+          "seatId": "T12-S10",
+          "number": 10,
+          "x": 94,
+          "y": 229
+        }
+      ]
+    },
+    {
+      "tableId": "T13",
+      "number": 13,
+      "row": "C",
+      "shape": "round",
+      "x": 202,
+      "y": 252,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 2,
+      "seats": [
+        {
+          "seatId": "T13-S01",
+          "number": 1,
+          "x": 202,
+          "y": 224
+        },
+        {
+          "seatId": "T13-S02",
+          "number": 2,
+          "x": 218,
+          "y": 229
+        },
+        {
+          "seatId": "T13-S03",
+          "number": 3,
+          "x": 229,
+          "y": 243
+        },
+        {
+          "seatId": "T13-S04",
+          "number": 4,
+          "x": 229,
+          "y": 261
+        },
+        {
+          "seatId": "T13-S05",
+          "number": 5,
+          "x": 218,
+          "y": 275
+        },
+        {
+          "seatId": "T13-S06",
+          "number": 6,
+          "x": 202,
+          "y": 280
+        },
+        {
+          "seatId": "T13-S07",
+          "number": 7,
+          "x": 186,
+          "y": 275
+        },
+        {
+          "seatId": "T13-S08",
+          "number": 8,
+          "x": 175,
+          "y": 261
+        },
+        {
+          "seatId": "T13-S09",
+          "number": 9,
+          "x": 175,
+          "y": 243
+        },
+        {
+          "seatId": "T13-S10",
+          "number": 10,
+          "x": 186,
+          "y": 229
+        }
+      ]
+    },
+    {
+      "tableId": "T14",
+      "number": 14,
+      "row": "C",
+      "shape": "round",
+      "x": 294,
+      "y": 252,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 4,
+      "seats": [
+        {
+          "seatId": "T14-S01",
+          "number": 1,
+          "x": 294,
+          "y": 224
+        },
+        {
+          "seatId": "T14-S02",
+          "number": 2,
+          "x": 310,
+          "y": 229
+        },
+        {
+          "seatId": "T14-S03",
+          "number": 3,
+          "x": 321,
+          "y": 243
+        },
+        {
+          "seatId": "T14-S04",
+          "number": 4,
+          "x": 321,
+          "y": 261
+        },
+        {
+          "seatId": "T14-S05",
+          "number": 5,
+          "x": 310,
+          "y": 275
+        },
+        {
+          "seatId": "T14-S06",
+          "number": 6,
+          "x": 294,
+          "y": 280
+        },
+        {
+          "seatId": "T14-S07",
+          "number": 7,
+          "x": 278,
+          "y": 275
+        },
+        {
+          "seatId": "T14-S08",
+          "number": 8,
+          "x": 267,
+          "y": 261
+        },
+        {
+          "seatId": "T14-S09",
+          "number": 9,
+          "x": 267,
+          "y": 243
+        },
+        {
+          "seatId": "T14-S10",
+          "number": 10,
+          "x": 278,
+          "y": 229
+        }
+      ]
+    },
+    {
+      "tableId": "T15",
+      "number": 15,
+      "row": "C",
+      "shape": "round",
+      "x": 386,
+      "y": 252,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 4,
+      "seats": [
+        {
+          "seatId": "T15-S01",
+          "number": 1,
+          "x": 386,
+          "y": 224
+        },
+        {
+          "seatId": "T15-S02",
+          "number": 2,
+          "x": 402,
+          "y": 229
+        },
+        {
+          "seatId": "T15-S03",
+          "number": 3,
+          "x": 413,
+          "y": 243
+        },
+        {
+          "seatId": "T15-S04",
+          "number": 4,
+          "x": 413,
+          "y": 261
+        },
+        {
+          "seatId": "T15-S05",
+          "number": 5,
+          "x": 402,
+          "y": 275
+        },
+        {
+          "seatId": "T15-S06",
+          "number": 6,
+          "x": 386,
+          "y": 280
+        },
+        {
+          "seatId": "T15-S07",
+          "number": 7,
+          "x": 370,
+          "y": 275
+        },
+        {
+          "seatId": "T15-S08",
+          "number": 8,
+          "x": 359,
+          "y": 261
+        },
+        {
+          "seatId": "T15-S09",
+          "number": 9,
+          "x": 359,
+          "y": 243
+        },
+        {
+          "seatId": "T15-S10",
+          "number": 10,
+          "x": 370,
+          "y": 229
+        }
+      ]
+    },
+    {
+      "tableId": "T16",
+      "number": 16,
+      "row": "C",
+      "shape": "round",
+      "x": 478,
+      "y": 252,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 2,
+      "seats": [
+        {
+          "seatId": "T16-S01",
+          "number": 1,
+          "x": 478,
+          "y": 224
+        },
+        {
+          "seatId": "T16-S02",
+          "number": 2,
+          "x": 494,
+          "y": 229
+        },
+        {
+          "seatId": "T16-S03",
+          "number": 3,
+          "x": 505,
+          "y": 243
+        },
+        {
+          "seatId": "T16-S04",
+          "number": 4,
+          "x": 505,
+          "y": 261
+        },
+        {
+          "seatId": "T16-S05",
+          "number": 5,
+          "x": 494,
+          "y": 275
+        },
+        {
+          "seatId": "T16-S06",
+          "number": 6,
+          "x": 478,
+          "y": 280
+        },
+        {
+          "seatId": "T16-S07",
+          "number": 7,
+          "x": 462,
+          "y": 275
+        },
+        {
+          "seatId": "T16-S08",
+          "number": 8,
+          "x": 451,
+          "y": 261
+        },
+        {
+          "seatId": "T16-S09",
+          "number": 9,
+          "x": 451,
+          "y": 243
+        },
+        {
+          "seatId": "T16-S10",
+          "number": 10,
+          "x": 462,
+          "y": 229
+        }
+      ]
+    },
+    {
+      "tableId": "T17",
+      "number": 17,
+      "row": "C",
+      "shape": "round",
+      "x": 570,
+      "y": 252,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 0,
+      "seats": [
+        {
+          "seatId": "T17-S01",
+          "number": 1,
+          "x": 570,
+          "y": 224
+        },
+        {
+          "seatId": "T17-S02",
+          "number": 2,
+          "x": 586,
+          "y": 229
+        },
+        {
+          "seatId": "T17-S03",
+          "number": 3,
+          "x": 597,
+          "y": 243
+        },
+        {
+          "seatId": "T17-S04",
+          "number": 4,
+          "x": 597,
+          "y": 261
+        },
+        {
+          "seatId": "T17-S05",
+          "number": 5,
+          "x": 586,
+          "y": 275
+        },
+        {
+          "seatId": "T17-S06",
+          "number": 6,
+          "x": 570,
+          "y": 280
+        },
+        {
+          "seatId": "T17-S07",
+          "number": 7,
+          "x": 554,
+          "y": 275
+        },
+        {
+          "seatId": "T17-S08",
+          "number": 8,
+          "x": 543,
+          "y": 261
+        },
+        {
+          "seatId": "T17-S09",
+          "number": 9,
+          "x": 543,
+          "y": 243
+        },
+        {
+          "seatId": "T17-S10",
+          "number": 10,
+          "x": 554,
+          "y": 229
+        }
+      ]
+    },
+    {
+      "tableId": "T18",
+      "number": 18,
+      "row": "D",
+      "shape": "round",
+      "x": 110,
+      "y": 332,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 0,
+      "seats": [
+        {
+          "seatId": "T18-S01",
+          "number": 1,
+          "x": 110,
+          "y": 304
+        },
+        {
+          "seatId": "T18-S02",
+          "number": 2,
+          "x": 126,
+          "y": 309
+        },
+        {
+          "seatId": "T18-S03",
+          "number": 3,
+          "x": 137,
+          "y": 323
+        },
+        {
+          "seatId": "T18-S04",
+          "number": 4,
+          "x": 137,
+          "y": 341
+        },
+        {
+          "seatId": "T18-S05",
+          "number": 5,
+          "x": 126,
+          "y": 355
+        },
+        {
+          "seatId": "T18-S06",
+          "number": 6,
+          "x": 110,
+          "y": 360
+        },
+        {
+          "seatId": "T18-S07",
+          "number": 7,
+          "x": 94,
+          "y": 355
+        },
+        {
+          "seatId": "T18-S08",
+          "number": 8,
+          "x": 83,
+          "y": 341
+        },
+        {
+          "seatId": "T18-S09",
+          "number": 9,
+          "x": 83,
+          "y": 323
+        },
+        {
+          "seatId": "T18-S10",
+          "number": 10,
+          "x": 94,
+          "y": 309
+        }
+      ]
+    },
+    {
+      "tableId": "T19",
+      "number": 19,
+      "row": "D",
+      "shape": "round",
+      "x": 202,
+      "y": 332,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 2,
+      "seats": [
+        {
+          "seatId": "T19-S01",
+          "number": 1,
+          "x": 202,
+          "y": 304
+        },
+        {
+          "seatId": "T19-S02",
+          "number": 2,
+          "x": 218,
+          "y": 309
+        },
+        {
+          "seatId": "T19-S03",
+          "number": 3,
+          "x": 229,
+          "y": 323
+        },
+        {
+          "seatId": "T19-S04",
+          "number": 4,
+          "x": 229,
+          "y": 341
+        },
+        {
+          "seatId": "T19-S05",
+          "number": 5,
+          "x": 218,
+          "y": 355
+        },
+        {
+          "seatId": "T19-S06",
+          "number": 6,
+          "x": 202,
+          "y": 360
+        },
+        {
+          "seatId": "T19-S07",
+          "number": 7,
+          "x": 186,
+          "y": 355
+        },
+        {
+          "seatId": "T19-S08",
+          "number": 8,
+          "x": 175,
+          "y": 341
+        },
+        {
+          "seatId": "T19-S09",
+          "number": 9,
+          "x": 175,
+          "y": 323
+        },
+        {
+          "seatId": "T19-S10",
+          "number": 10,
+          "x": 186,
+          "y": 309
+        }
+      ]
+    },
+    {
+      "tableId": "T20",
+      "number": 20,
+      "row": "D",
+      "shape": "round",
+      "x": 294,
+      "y": 332,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 4,
+      "seats": [
+        {
+          "seatId": "T20-S01",
+          "number": 1,
+          "x": 294,
+          "y": 304
+        },
+        {
+          "seatId": "T20-S02",
+          "number": 2,
+          "x": 310,
+          "y": 309
+        },
+        {
+          "seatId": "T20-S03",
+          "number": 3,
+          "x": 321,
+          "y": 323
+        },
+        {
+          "seatId": "T20-S04",
+          "number": 4,
+          "x": 321,
+          "y": 341
+        },
+        {
+          "seatId": "T20-S05",
+          "number": 5,
+          "x": 310,
+          "y": 355
+        },
+        {
+          "seatId": "T20-S06",
+          "number": 6,
+          "x": 294,
+          "y": 360
+        },
+        {
+          "seatId": "T20-S07",
+          "number": 7,
+          "x": 278,
+          "y": 355
+        },
+        {
+          "seatId": "T20-S08",
+          "number": 8,
+          "x": 267,
+          "y": 341
+        },
+        {
+          "seatId": "T20-S09",
+          "number": 9,
+          "x": 267,
+          "y": 323
+        },
+        {
+          "seatId": "T20-S10",
+          "number": 10,
+          "x": 278,
+          "y": 309
+        }
+      ]
+    },
+    {
+      "tableId": "T21",
+      "number": 21,
+      "row": "D",
+      "shape": "round",
+      "x": 386,
+      "y": 332,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 4,
+      "seats": [
+        {
+          "seatId": "T21-S01",
+          "number": 1,
+          "x": 386,
+          "y": 304
+        },
+        {
+          "seatId": "T21-S02",
+          "number": 2,
+          "x": 402,
+          "y": 309
+        },
+        {
+          "seatId": "T21-S03",
+          "number": 3,
+          "x": 413,
+          "y": 323
+        },
+        {
+          "seatId": "T21-S04",
+          "number": 4,
+          "x": 413,
+          "y": 341
+        },
+        {
+          "seatId": "T21-S05",
+          "number": 5,
+          "x": 402,
+          "y": 355
+        },
+        {
+          "seatId": "T21-S06",
+          "number": 6,
+          "x": 386,
+          "y": 360
+        },
+        {
+          "seatId": "T21-S07",
+          "number": 7,
+          "x": 370,
+          "y": 355
+        },
+        {
+          "seatId": "T21-S08",
+          "number": 8,
+          "x": 359,
+          "y": 341
+        },
+        {
+          "seatId": "T21-S09",
+          "number": 9,
+          "x": 359,
+          "y": 323
+        },
+        {
+          "seatId": "T21-S10",
+          "number": 10,
+          "x": 370,
+          "y": 309
+        }
+      ]
+    },
+    {
+      "tableId": "T22",
+      "number": 22,
+      "row": "D",
+      "shape": "round",
+      "x": 478,
+      "y": 332,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 2,
+      "seats": [
+        {
+          "seatId": "T22-S01",
+          "number": 1,
+          "x": 478,
+          "y": 304
+        },
+        {
+          "seatId": "T22-S02",
+          "number": 2,
+          "x": 494,
+          "y": 309
+        },
+        {
+          "seatId": "T22-S03",
+          "number": 3,
+          "x": 505,
+          "y": 323
+        },
+        {
+          "seatId": "T22-S04",
+          "number": 4,
+          "x": 505,
+          "y": 341
+        },
+        {
+          "seatId": "T22-S05",
+          "number": 5,
+          "x": 494,
+          "y": 355
+        },
+        {
+          "seatId": "T22-S06",
+          "number": 6,
+          "x": 478,
+          "y": 360
+        },
+        {
+          "seatId": "T22-S07",
+          "number": 7,
+          "x": 462,
+          "y": 355
+        },
+        {
+          "seatId": "T22-S08",
+          "number": 8,
+          "x": 451,
+          "y": 341
+        },
+        {
+          "seatId": "T22-S09",
+          "number": 9,
+          "x": 451,
+          "y": 323
+        },
+        {
+          "seatId": "T22-S10",
+          "number": 10,
+          "x": 462,
+          "y": 309
+        }
+      ]
+    },
+    {
+      "tableId": "T23",
+      "number": 23,
+      "row": "D",
+      "shape": "round",
+      "x": 570,
+      "y": 332,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 0,
+      "seats": [
+        {
+          "seatId": "T23-S01",
+          "number": 1,
+          "x": 570,
+          "y": 304
+        },
+        {
+          "seatId": "T23-S02",
+          "number": 2,
+          "x": 586,
+          "y": 309
+        },
+        {
+          "seatId": "T23-S03",
+          "number": 3,
+          "x": 597,
+          "y": 323
+        },
+        {
+          "seatId": "T23-S04",
+          "number": 4,
+          "x": 597,
+          "y": 341
+        },
+        {
+          "seatId": "T23-S05",
+          "number": 5,
+          "x": 586,
+          "y": 355
+        },
+        {
+          "seatId": "T23-S06",
+          "number": 6,
+          "x": 570,
+          "y": 360
+        },
+        {
+          "seatId": "T23-S07",
+          "number": 7,
+          "x": 554,
+          "y": 355
+        },
+        {
+          "seatId": "T23-S08",
+          "number": 8,
+          "x": 543,
+          "y": 341
+        },
+        {
+          "seatId": "T23-S09",
+          "number": 9,
+          "x": 543,
+          "y": 323
+        },
+        {
+          "seatId": "T23-S10",
+          "number": 10,
+          "x": 554,
+          "y": 309
+        }
+      ]
+    },
+    {
+      "tableId": "T24",
+      "number": 24,
+      "row": "E",
+      "shape": "rectangle",
+      "x": 156,
+      "y": 402,
+      "width": 66,
+      "height": 18,
+      "capacity": 10,
+      "warmth": 1,
+      "seats": [
+        {
+          "seatId": "T24-S01",
+          "number": 1,
+          "x": 130,
+          "y": 384
+        },
+        {
+          "seatId": "T24-S02",
+          "number": 2,
+          "x": 143,
+          "y": 384
+        },
+        {
+          "seatId": "T24-S03",
+          "number": 3,
+          "x": 156,
+          "y": 384
+        },
+        {
+          "seatId": "T24-S04",
+          "number": 4,
+          "x": 169,
+          "y": 384
+        },
+        {
+          "seatId": "T24-S05",
+          "number": 5,
+          "x": 182,
+          "y": 384
+        },
+        {
+          "seatId": "T24-S06",
+          "number": 6,
+          "x": 182,
+          "y": 420
+        },
+        {
+          "seatId": "T24-S07",
+          "number": 7,
+          "x": 169,
+          "y": 420
+        },
+        {
+          "seatId": "T24-S08",
+          "number": 8,
+          "x": 156,
+          "y": 420
+        },
+        {
+          "seatId": "T24-S09",
+          "number": 9,
+          "x": 143,
+          "y": 420
+        },
+        {
+          "seatId": "T24-S10",
+          "number": 10,
+          "x": 130,
+          "y": 420
+        }
+      ]
+    },
+    {
+      "tableId": "T25",
+      "number": 25,
+      "row": "E",
+      "shape": "rectangle",
+      "x": 248,
+      "y": 402,
+      "width": 66,
+      "height": 18,
+      "capacity": 10,
+      "warmth": 3,
+      "seats": [
+        {
+          "seatId": "T25-S01",
+          "number": 1,
+          "x": 222,
+          "y": 384
+        },
+        {
+          "seatId": "T25-S02",
+          "number": 2,
+          "x": 235,
+          "y": 384
+        },
+        {
+          "seatId": "T25-S03",
+          "number": 3,
+          "x": 248,
+          "y": 384
+        },
+        {
+          "seatId": "T25-S04",
+          "number": 4,
+          "x": 261,
+          "y": 384
+        },
+        {
+          "seatId": "T25-S05",
+          "number": 5,
+          "x": 274,
+          "y": 384
+        },
+        {
+          "seatId": "T25-S06",
+          "number": 6,
+          "x": 274,
+          "y": 420
+        },
+        {
+          "seatId": "T25-S07",
+          "number": 7,
+          "x": 261,
+          "y": 420
+        },
+        {
+          "seatId": "T25-S08",
+          "number": 8,
+          "x": 248,
+          "y": 420
+        },
+        {
+          "seatId": "T25-S09",
+          "number": 9,
+          "x": 235,
+          "y": 420
+        },
+        {
+          "seatId": "T25-S10",
+          "number": 10,
+          "x": 222,
+          "y": 420
+        }
+      ]
+    },
+    {
+      "tableId": "T26",
+      "number": 26,
+      "row": "E",
+      "shape": "rectangle",
+      "x": 340,
+      "y": 402,
+      "width": 66,
+      "height": 18,
+      "capacity": 10,
+      "warmth": 4,
+      "seats": [
+        {
+          "seatId": "T26-S01",
+          "number": 1,
+          "x": 314,
+          "y": 384
+        },
+        {
+          "seatId": "T26-S02",
+          "number": 2,
+          "x": 327,
+          "y": 384
+        },
+        {
+          "seatId": "T26-S03",
+          "number": 3,
+          "x": 340,
+          "y": 384
+        },
+        {
+          "seatId": "T26-S04",
+          "number": 4,
+          "x": 353,
+          "y": 384
+        },
+        {
+          "seatId": "T26-S05",
+          "number": 5,
+          "x": 366,
+          "y": 384
+        },
+        {
+          "seatId": "T26-S06",
+          "number": 6,
+          "x": 366,
+          "y": 420
+        },
+        {
+          "seatId": "T26-S07",
+          "number": 7,
+          "x": 353,
+          "y": 420
+        },
+        {
+          "seatId": "T26-S08",
+          "number": 8,
+          "x": 340,
+          "y": 420
+        },
+        {
+          "seatId": "T26-S09",
+          "number": 9,
+          "x": 327,
+          "y": 420
+        },
+        {
+          "seatId": "T26-S10",
+          "number": 10,
+          "x": 314,
+          "y": 420
+        }
+      ]
+    },
+    {
+      "tableId": "T27",
+      "number": 27,
+      "row": "E",
+      "shape": "rectangle",
+      "x": 432,
+      "y": 402,
+      "width": 66,
+      "height": 18,
+      "capacity": 10,
+      "warmth": 3,
+      "seats": [
+        {
+          "seatId": "T27-S01",
+          "number": 1,
+          "x": 406,
+          "y": 384
+        },
+        {
+          "seatId": "T27-S02",
+          "number": 2,
+          "x": 419,
+          "y": 384
+        },
+        {
+          "seatId": "T27-S03",
+          "number": 3,
+          "x": 432,
+          "y": 384
+        },
+        {
+          "seatId": "T27-S04",
+          "number": 4,
+          "x": 445,
+          "y": 384
+        },
+        {
+          "seatId": "T27-S05",
+          "number": 5,
+          "x": 458,
+          "y": 384
+        },
+        {
+          "seatId": "T27-S06",
+          "number": 6,
+          "x": 458,
+          "y": 420
+        },
+        {
+          "seatId": "T27-S07",
+          "number": 7,
+          "x": 445,
+          "y": 420
+        },
+        {
+          "seatId": "T27-S08",
+          "number": 8,
+          "x": 432,
+          "y": 420
+        },
+        {
+          "seatId": "T27-S09",
+          "number": 9,
+          "x": 419,
+          "y": 420
+        },
+        {
+          "seatId": "T27-S10",
+          "number": 10,
+          "x": 406,
+          "y": 420
+        }
+      ]
+    },
+    {
+      "tableId": "T28",
+      "number": 28,
+      "row": "E",
+      "shape": "rectangle",
+      "x": 524,
+      "y": 402,
+      "width": 66,
+      "height": 18,
+      "capacity": 10,
+      "warmth": 1,
+      "seats": [
+        {
+          "seatId": "T28-S01",
+          "number": 1,
+          "x": 498,
+          "y": 384
+        },
+        {
+          "seatId": "T28-S02",
+          "number": 2,
+          "x": 511,
+          "y": 384
+        },
+        {
+          "seatId": "T28-S03",
+          "number": 3,
+          "x": 524,
+          "y": 384
+        },
+        {
+          "seatId": "T28-S04",
+          "number": 4,
+          "x": 537,
+          "y": 384
+        },
+        {
+          "seatId": "T28-S05",
+          "number": 5,
+          "x": 550,
+          "y": 384
+        },
+        {
+          "seatId": "T28-S06",
+          "number": 6,
+          "x": 550,
+          "y": 420
+        },
+        {
+          "seatId": "T28-S07",
+          "number": 7,
+          "x": 537,
+          "y": 420
+        },
+        {
+          "seatId": "T28-S08",
+          "number": 8,
+          "x": 524,
+          "y": 420
+        },
+        {
+          "seatId": "T28-S09",
+          "number": 9,
+          "x": 511,
+          "y": 420
+        },
+        {
+          "seatId": "T28-S10",
+          "number": 10,
+          "x": 498,
+          "y": 420
+        }
+      ]
+    },
+    {
+      "tableId": "T29",
+      "number": 29,
+      "row": "F",
+      "shape": "round",
+      "x": 110,
+      "y": 472,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 0,
+      "seats": [
+        {
+          "seatId": "T29-S01",
+          "number": 1,
+          "x": 110,
+          "y": 444
+        },
+        {
+          "seatId": "T29-S02",
+          "number": 2,
+          "x": 126,
+          "y": 449
+        },
+        {
+          "seatId": "T29-S03",
+          "number": 3,
+          "x": 137,
+          "y": 463
+        },
+        {
+          "seatId": "T29-S04",
+          "number": 4,
+          "x": 137,
+          "y": 481
+        },
+        {
+          "seatId": "T29-S05",
+          "number": 5,
+          "x": 126,
+          "y": 495
+        },
+        {
+          "seatId": "T29-S06",
+          "number": 6,
+          "x": 110,
+          "y": 500
+        },
+        {
+          "seatId": "T29-S07",
+          "number": 7,
+          "x": 94,
+          "y": 495
+        },
+        {
+          "seatId": "T29-S08",
+          "number": 8,
+          "x": 83,
+          "y": 481
+        },
+        {
+          "seatId": "T29-S09",
+          "number": 9,
+          "x": 83,
+          "y": 463
+        },
+        {
+          "seatId": "T29-S10",
+          "number": 10,
+          "x": 94,
+          "y": 449
+        }
+      ]
+    },
+    {
+      "tableId": "T30",
+      "number": 30,
+      "row": "F",
+      "shape": "round",
+      "x": 202,
+      "y": 472,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 2,
+      "seats": [
+        {
+          "seatId": "T30-S01",
+          "number": 1,
+          "x": 202,
+          "y": 444
+        },
+        {
+          "seatId": "T30-S02",
+          "number": 2,
+          "x": 218,
+          "y": 449
+        },
+        {
+          "seatId": "T30-S03",
+          "number": 3,
+          "x": 229,
+          "y": 463
+        },
+        {
+          "seatId": "T30-S04",
+          "number": 4,
+          "x": 229,
+          "y": 481
+        },
+        {
+          "seatId": "T30-S05",
+          "number": 5,
+          "x": 218,
+          "y": 495
+        },
+        {
+          "seatId": "T30-S06",
+          "number": 6,
+          "x": 202,
+          "y": 500
+        },
+        {
+          "seatId": "T30-S07",
+          "number": 7,
+          "x": 186,
+          "y": 495
+        },
+        {
+          "seatId": "T30-S08",
+          "number": 8,
+          "x": 175,
+          "y": 481
+        },
+        {
+          "seatId": "T30-S09",
+          "number": 9,
+          "x": 175,
+          "y": 463
+        },
+        {
+          "seatId": "T30-S10",
+          "number": 10,
+          "x": 186,
+          "y": 449
+        }
+      ]
+    },
+    {
+      "tableId": "T31",
+      "number": 31,
+      "row": "F",
+      "shape": "round",
+      "x": 294,
+      "y": 472,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 4,
+      "seats": [
+        {
+          "seatId": "T31-S01",
+          "number": 1,
+          "x": 294,
+          "y": 444
+        },
+        {
+          "seatId": "T31-S02",
+          "number": 2,
+          "x": 310,
+          "y": 449
+        },
+        {
+          "seatId": "T31-S03",
+          "number": 3,
+          "x": 321,
+          "y": 463
+        },
+        {
+          "seatId": "T31-S04",
+          "number": 4,
+          "x": 321,
+          "y": 481
+        },
+        {
+          "seatId": "T31-S05",
+          "number": 5,
+          "x": 310,
+          "y": 495
+        },
+        {
+          "seatId": "T31-S06",
+          "number": 6,
+          "x": 294,
+          "y": 500
+        },
+        {
+          "seatId": "T31-S07",
+          "number": 7,
+          "x": 278,
+          "y": 495
+        },
+        {
+          "seatId": "T31-S08",
+          "number": 8,
+          "x": 267,
+          "y": 481
+        },
+        {
+          "seatId": "T31-S09",
+          "number": 9,
+          "x": 267,
+          "y": 463
+        },
+        {
+          "seatId": "T31-S10",
+          "number": 10,
+          "x": 278,
+          "y": 449
+        }
+      ]
+    },
+    {
+      "tableId": "T32",
+      "number": 32,
+      "row": "F",
+      "shape": "round",
+      "x": 386,
+      "y": 472,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 4,
+      "seats": [
+        {
+          "seatId": "T32-S01",
+          "number": 1,
+          "x": 386,
+          "y": 444
+        },
+        {
+          "seatId": "T32-S02",
+          "number": 2,
+          "x": 402,
+          "y": 449
+        },
+        {
+          "seatId": "T32-S03",
+          "number": 3,
+          "x": 413,
+          "y": 463
+        },
+        {
+          "seatId": "T32-S04",
+          "number": 4,
+          "x": 413,
+          "y": 481
+        },
+        {
+          "seatId": "T32-S05",
+          "number": 5,
+          "x": 402,
+          "y": 495
+        },
+        {
+          "seatId": "T32-S06",
+          "number": 6,
+          "x": 386,
+          "y": 500
+        },
+        {
+          "seatId": "T32-S07",
+          "number": 7,
+          "x": 370,
+          "y": 495
+        },
+        {
+          "seatId": "T32-S08",
+          "number": 8,
+          "x": 359,
+          "y": 481
+        },
+        {
+          "seatId": "T32-S09",
+          "number": 9,
+          "x": 359,
+          "y": 463
+        },
+        {
+          "seatId": "T32-S10",
+          "number": 10,
+          "x": 370,
+          "y": 449
+        }
+      ]
+    },
+    {
+      "tableId": "T33",
+      "number": 33,
+      "row": "F",
+      "shape": "round",
+      "x": 478,
+      "y": 472,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 2,
+      "seats": [
+        {
+          "seatId": "T33-S01",
+          "number": 1,
+          "x": 478,
+          "y": 444
+        },
+        {
+          "seatId": "T33-S02",
+          "number": 2,
+          "x": 494,
+          "y": 449
+        },
+        {
+          "seatId": "T33-S03",
+          "number": 3,
+          "x": 505,
+          "y": 463
+        },
+        {
+          "seatId": "T33-S04",
+          "number": 4,
+          "x": 505,
+          "y": 481
+        },
+        {
+          "seatId": "T33-S05",
+          "number": 5,
+          "x": 494,
+          "y": 495
+        },
+        {
+          "seatId": "T33-S06",
+          "number": 6,
+          "x": 478,
+          "y": 500
+        },
+        {
+          "seatId": "T33-S07",
+          "number": 7,
+          "x": 462,
+          "y": 495
+        },
+        {
+          "seatId": "T33-S08",
+          "number": 8,
+          "x": 451,
+          "y": 481
+        },
+        {
+          "seatId": "T33-S09",
+          "number": 9,
+          "x": 451,
+          "y": 463
+        },
+        {
+          "seatId": "T33-S10",
+          "number": 10,
+          "x": 462,
+          "y": 449
+        }
+      ]
+    },
+    {
+      "tableId": "T34",
+      "number": 34,
+      "row": "F",
+      "shape": "round",
+      "x": 570,
+      "y": 472,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 0,
+      "seats": [
+        {
+          "seatId": "T34-S01",
+          "number": 1,
+          "x": 570,
+          "y": 444
+        },
+        {
+          "seatId": "T34-S02",
+          "number": 2,
+          "x": 586,
+          "y": 449
+        },
+        {
+          "seatId": "T34-S03",
+          "number": 3,
+          "x": 597,
+          "y": 463
+        },
+        {
+          "seatId": "T34-S04",
+          "number": 4,
+          "x": 597,
+          "y": 481
+        },
+        {
+          "seatId": "T34-S05",
+          "number": 5,
+          "x": 586,
+          "y": 495
+        },
+        {
+          "seatId": "T34-S06",
+          "number": 6,
+          "x": 570,
+          "y": 500
+        },
+        {
+          "seatId": "T34-S07",
+          "number": 7,
+          "x": 554,
+          "y": 495
+        },
+        {
+          "seatId": "T34-S08",
+          "number": 8,
+          "x": 543,
+          "y": 481
+        },
+        {
+          "seatId": "T34-S09",
+          "number": 9,
+          "x": 543,
+          "y": 463
+        },
+        {
+          "seatId": "T34-S10",
+          "number": 10,
+          "x": 554,
+          "y": 449
+        }
+      ]
+    },
+    {
+      "tableId": "T35",
+      "number": 35,
+      "row": "G",
+      "shape": "round",
+      "x": 110,
+      "y": 552,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 0,
+      "seats": [
+        {
+          "seatId": "T35-S01",
+          "number": 1,
+          "x": 110,
+          "y": 524
+        },
+        {
+          "seatId": "T35-S02",
+          "number": 2,
+          "x": 126,
+          "y": 529
+        },
+        {
+          "seatId": "T35-S03",
+          "number": 3,
+          "x": 137,
+          "y": 543
+        },
+        {
+          "seatId": "T35-S04",
+          "number": 4,
+          "x": 137,
+          "y": 561
+        },
+        {
+          "seatId": "T35-S05",
+          "number": 5,
+          "x": 126,
+          "y": 575
+        },
+        {
+          "seatId": "T35-S06",
+          "number": 6,
+          "x": 110,
+          "y": 580
+        },
+        {
+          "seatId": "T35-S07",
+          "number": 7,
+          "x": 94,
+          "y": 575
+        },
+        {
+          "seatId": "T35-S08",
+          "number": 8,
+          "x": 83,
+          "y": 561
+        },
+        {
+          "seatId": "T35-S09",
+          "number": 9,
+          "x": 83,
+          "y": 543
+        },
+        {
+          "seatId": "T35-S10",
+          "number": 10,
+          "x": 94,
+          "y": 529
+        }
+      ]
+    },
+    {
+      "tableId": "T36",
+      "number": 36,
+      "row": "G",
+      "shape": "round",
+      "x": 202,
+      "y": 552,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 2,
+      "seats": [
+        {
+          "seatId": "T36-S01",
+          "number": 1,
+          "x": 202,
+          "y": 524
+        },
+        {
+          "seatId": "T36-S02",
+          "number": 2,
+          "x": 218,
+          "y": 529
+        },
+        {
+          "seatId": "T36-S03",
+          "number": 3,
+          "x": 229,
+          "y": 543
+        },
+        {
+          "seatId": "T36-S04",
+          "number": 4,
+          "x": 229,
+          "y": 561
+        },
+        {
+          "seatId": "T36-S05",
+          "number": 5,
+          "x": 218,
+          "y": 575
+        },
+        {
+          "seatId": "T36-S06",
+          "number": 6,
+          "x": 202,
+          "y": 580
+        },
+        {
+          "seatId": "T36-S07",
+          "number": 7,
+          "x": 186,
+          "y": 575
+        },
+        {
+          "seatId": "T36-S08",
+          "number": 8,
+          "x": 175,
+          "y": 561
+        },
+        {
+          "seatId": "T36-S09",
+          "number": 9,
+          "x": 175,
+          "y": 543
+        },
+        {
+          "seatId": "T36-S10",
+          "number": 10,
+          "x": 186,
+          "y": 529
+        }
+      ]
+    },
+    {
+      "tableId": "T37",
+      "number": 37,
+      "row": "G",
+      "shape": "round",
+      "x": 294,
+      "y": 552,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 4,
+      "seats": [
+        {
+          "seatId": "T37-S01",
+          "number": 1,
+          "x": 294,
+          "y": 524
+        },
+        {
+          "seatId": "T37-S02",
+          "number": 2,
+          "x": 310,
+          "y": 529
+        },
+        {
+          "seatId": "T37-S03",
+          "number": 3,
+          "x": 321,
+          "y": 543
+        },
+        {
+          "seatId": "T37-S04",
+          "number": 4,
+          "x": 321,
+          "y": 561
+        },
+        {
+          "seatId": "T37-S05",
+          "number": 5,
+          "x": 310,
+          "y": 575
+        },
+        {
+          "seatId": "T37-S06",
+          "number": 6,
+          "x": 294,
+          "y": 580
+        },
+        {
+          "seatId": "T37-S07",
+          "number": 7,
+          "x": 278,
+          "y": 575
+        },
+        {
+          "seatId": "T37-S08",
+          "number": 8,
+          "x": 267,
+          "y": 561
+        },
+        {
+          "seatId": "T37-S09",
+          "number": 9,
+          "x": 267,
+          "y": 543
+        },
+        {
+          "seatId": "T37-S10",
+          "number": 10,
+          "x": 278,
+          "y": 529
+        }
+      ]
+    },
+    {
+      "tableId": "T38",
+      "number": 38,
+      "row": "G",
+      "shape": "round",
+      "x": 386,
+      "y": 552,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 4,
+      "seats": [
+        {
+          "seatId": "T38-S01",
+          "number": 1,
+          "x": 386,
+          "y": 524
+        },
+        {
+          "seatId": "T38-S02",
+          "number": 2,
+          "x": 402,
+          "y": 529
+        },
+        {
+          "seatId": "T38-S03",
+          "number": 3,
+          "x": 413,
+          "y": 543
+        },
+        {
+          "seatId": "T38-S04",
+          "number": 4,
+          "x": 413,
+          "y": 561
+        },
+        {
+          "seatId": "T38-S05",
+          "number": 5,
+          "x": 402,
+          "y": 575
+        },
+        {
+          "seatId": "T38-S06",
+          "number": 6,
+          "x": 386,
+          "y": 580
+        },
+        {
+          "seatId": "T38-S07",
+          "number": 7,
+          "x": 370,
+          "y": 575
+        },
+        {
+          "seatId": "T38-S08",
+          "number": 8,
+          "x": 359,
+          "y": 561
+        },
+        {
+          "seatId": "T38-S09",
+          "number": 9,
+          "x": 359,
+          "y": 543
+        },
+        {
+          "seatId": "T38-S10",
+          "number": 10,
+          "x": 370,
+          "y": 529
+        }
+      ]
+    },
+    {
+      "tableId": "T39",
+      "number": 39,
+      "row": "G",
+      "shape": "round",
+      "x": 478,
+      "y": 552,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 2,
+      "seats": [
+        {
+          "seatId": "T39-S01",
+          "number": 1,
+          "x": 478,
+          "y": 524
+        },
+        {
+          "seatId": "T39-S02",
+          "number": 2,
+          "x": 494,
+          "y": 529
+        },
+        {
+          "seatId": "T39-S03",
+          "number": 3,
+          "x": 505,
+          "y": 543
+        },
+        {
+          "seatId": "T39-S04",
+          "number": 4,
+          "x": 505,
+          "y": 561
+        },
+        {
+          "seatId": "T39-S05",
+          "number": 5,
+          "x": 494,
+          "y": 575
+        },
+        {
+          "seatId": "T39-S06",
+          "number": 6,
+          "x": 478,
+          "y": 580
+        },
+        {
+          "seatId": "T39-S07",
+          "number": 7,
+          "x": 462,
+          "y": 575
+        },
+        {
+          "seatId": "T39-S08",
+          "number": 8,
+          "x": 451,
+          "y": 561
+        },
+        {
+          "seatId": "T39-S09",
+          "number": 9,
+          "x": 451,
+          "y": 543
+        },
+        {
+          "seatId": "T39-S10",
+          "number": 10,
+          "x": 462,
+          "y": 529
+        }
+      ]
+    },
+    {
+      "tableId": "T40",
+      "number": 40,
+      "row": "G",
+      "shape": "round",
+      "x": 570,
+      "y": 552,
+      "radius": 17,
+      "capacity": 10,
+      "warmth": 0,
+      "seats": [
+        {
+          "seatId": "T40-S01",
+          "number": 1,
+          "x": 570,
+          "y": 524
+        },
+        {
+          "seatId": "T40-S02",
+          "number": 2,
+          "x": 586,
+          "y": 529
+        },
+        {
+          "seatId": "T40-S03",
+          "number": 3,
+          "x": 597,
+          "y": 543
+        },
+        {
+          "seatId": "T40-S04",
+          "number": 4,
+          "x": 597,
+          "y": 561
+        },
+        {
+          "seatId": "T40-S05",
+          "number": 5,
+          "x": 586,
+          "y": 575
+        },
+        {
+          "seatId": "T40-S06",
+          "number": 6,
+          "x": 570,
+          "y": 580
+        },
+        {
+          "seatId": "T40-S07",
+          "number": 7,
+          "x": 554,
+          "y": 575
+        },
+        {
+          "seatId": "T40-S08",
+          "number": 8,
+          "x": 543,
+          "y": 561
+        },
+        {
+          "seatId": "T40-S09",
+          "number": 9,
+          "x": 543,
+          "y": 543
+        },
+        {
+          "seatId": "T40-S10",
+          "number": 10,
+          "x": 554,
+          "y": 529
+        }
+      ]
+    }
+  ]
+}
