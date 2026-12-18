@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { PutCommand } from '@aws-sdk/lib-dynamodb';
+import { TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
+import { requireOrganiserAccount } from '../../lib/access';
 import { getUserId } from '../../lib/auth';
 import { ddb, keys, tableName } from '../../lib/db';
 import { toMarriage } from '../../lib/marriages';
 import { badRequest, json, parseJsonBody, withErrors } from '../../lib/response';
-import type { AuthedEvent, CreateMarriageInput, MarriageItem } from '../../lib/types';
+import type { AuthedEvent, CreateMarriageInput, MarriageItem, MemberItem } from '../../lib/types';
+import { FieldErrors, readText, type Body } from '../../lib/validate';
 
-const LIMITS = { name: 80, title: 120, venue: 120 };
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function isRealDate(value: string): boolean {
@@ -16,73 +17,61 @@ function isRealDate(value: string): boolean {
 }
 
 /** Validates POST /marriages body. Collects every problem so the form can show them all at once. */
-export function validateCreateMarriage(body: Record<string, unknown>): CreateMarriageInput {
-  const errors: Record<string, string> = {};
+export function validateCreateMarriage(body: Body): CreateMarriageInput {
+  const errors = new FieldErrors();
+  const brideName = readText(body, 'brideName', { max: 80, required: true }, errors);
+  const groomName = readText(body, 'groomName', { max: 80, required: true }, errors);
+  const title = readText(body, 'title', { max: 120 }, errors);
+  const date = readText(body, 'date', { max: 10, required: true }, errors);
+  if (date !== null && !isRealDate(date)) errors.add('date', 'Must be a valid date in YYYY-MM-DD format');
+  errors.throwIfAny('Invalid marriage details');
+  // Unreachable after throwIfAny; narrows the types for TypeScript.
+  if (!brideName || !groomName || !date) throw badRequest('Invalid marriage details');
 
-  const text = (field: string, max: number, required: boolean): string | null => {
-    const v = body[field];
-    if (v === undefined || v === null || (typeof v === 'string' && v.trim() === '')) {
-      if (required) errors[field] = 'Required';
-      return null;
-    }
-    if (typeof v !== 'string') {
-      errors[field] = 'Must be text';
-      return null;
-    }
-    const t = v.trim();
-    if (t.length > max) {
-      errors[field] = `Must be at most ${max} characters`;
-      return null;
-    }
-    return t;
-  };
-
-  const brideName = text('brideName', LIMITS.name, true);
-  const groomName = text('groomName', LIMITS.name, true);
-  const title = text('title', LIMITS.title, false);
-  const venue = text('venue', LIMITS.venue, false);
-  const date = text('date', 10, true);
-  if (date !== null && !isRealDate(date)) errors.date = 'Must be a valid date in YYYY-MM-DD format';
-
-  if (Object.keys(errors).length > 0 || !brideName || !groomName || !date) {
-    throw badRequest('Invalid marriage details', errors);
-  }
-
-  return {
-    brideName,
-    groomName,
-    date,
-    venue,
-    title: title ?? `${brideName} & ${groomName}`,
-  };
+  return { brideName, groomName, date, title: title ?? `${brideName} & ${groomName}` };
 }
 
-/** POST /marriages — creates a marriage owned by the signed-in organiser. */
+/**
+ * POST /marriages — only an organiser account may create one.
+ * Saves the marriage and the organiser's membership together, so neither exists without the other.
+ */
 export const handler = withErrors(async (event: AuthedEvent) => {
   const userId = getUserId(event);
+  await requireOrganiserAccount(userId);
   const input = validateCreateMarriage(parseJsonBody(event));
 
   const marriageId = randomUUID();
   const now = new Date().toISOString();
-  const item: MarriageItem = {
-    PK: keys.userPk(userId),
-    SK: keys.marriageSk(marriageId),
+  const marriage: MarriageItem = {
+    PK: keys.marriagePk(marriageId),
+    SK: keys.metaSk,
     entity: 'Marriage',
-    ownerId: userId,
     marriageId,
     ...input,
     createdAt: now,
     updatedAt: now,
   };
+  const member: MemberItem = {
+    PK: keys.marriagePk(marriageId),
+    SK: keys.memberSk(userId),
+    entity: 'Member',
+    marriageId,
+    userId,
+    role: 'organiser',
+    GSI1PK: keys.userPk(userId),
+    GSI1SK: keys.marriageGsiSk(marriageId),
+    joinedAt: now,
+  };
 
   await ddb.send(
-    new PutCommand({
-      TableName: tableName(),
-      Item: item,
-      // Never overwrite an existing item, even on a (practically impossible) UUID clash.
-      ConditionExpression: 'attribute_not_exists(PK)',
+    new TransactWriteCommand({
+      TransactItems: [
+        // Never overwrite an existing marriage, even on a (practically impossible) UUID clash.
+        { Put: { TableName: tableName(), Item: marriage, ConditionExpression: 'attribute_not_exists(PK)' } },
+        { Put: { TableName: tableName(), Item: member } },
+      ],
     }),
   );
 
-  return json(201, { marriage: toMarriage(item) });
+  return json(201, { marriage: { ...toMarriage(marriage), role: 'organiser' } });
 });

@@ -18,6 +18,22 @@ export const badRequest = (message: string, details?: Record<string, string>) =>
 
 export const unauthorized = () => new HttpError(401, 'UNAUTHORIZED', 'Not signed in');
 
+export const forbidden = (message: string) => new HttpError(403, 'FORBIDDEN', message);
+
+export const notFound = (message: string) => new HttpError(404, 'NOT_FOUND', message);
+
+export const conflict = (message: string) => new HttpError(409, 'CONFLICT', message);
+
+/** Reply with no body, e.g. after a delete. */
+export const noContent = (): ApiResult => ({ statusCode: 204 });
+
+/** Reads a path parameter such as {marriageId}. API Gateway only calls us when it is present. */
+export function pathParam(event: { pathParameters?: Record<string, string | undefined> }, name: string): string {
+  const value = event.pathParameters?.[name];
+  if (!value) throw notFound('Not found');
+  return value;
+}
+
 export function json(statusCode: number, body: unknown): ApiResult {
   return {
     statusCode,

@@ -1,8 +1,10 @@
 import type { AuthedEvent } from '../src/lib/types';
 
 /** Builds a minimal HTTP API v2 event as API Gateway sends it after the JWT authorizer passes. */
-export function makeEvent(opts: { sub?: string | null; body?: unknown; rawBody?: string; base64?: boolean } = {}): AuthedEvent {
-  const { sub = 'user-123', body, rawBody, base64 = false } = opts;
+export function makeEvent(
+  opts: { sub?: string | null; body?: unknown; rawBody?: string; base64?: boolean; params?: Record<string, string> } = {},
+): AuthedEvent {
+  const { sub = 'user-123', body, rawBody, base64 = false, params } = opts;
   let payload = rawBody ?? (body === undefined ? undefined : JSON.stringify(body));
   if (payload !== undefined && base64) payload = Buffer.from(payload, 'utf8').toString('base64');
 
@@ -13,6 +15,7 @@ export function makeEvent(opts: { sub?: string | null; body?: unknown; rawBody?:
     rawQueryString: '',
     headers: {},
     isBase64Encoded: base64,
+    pathParameters: params,
     body: payload,
     requestContext: {
       accountId: '123456789012',

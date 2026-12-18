@@ -1,0 +1,190 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { mockClient } from 'aws-sdk-client-mock';
+import {
+  DeleteCommand,
+  DynamoDBDocumentClient,
+  GetCommand,
+  PutCommand,
+  QueryCommand,
+  UpdateCommand,
+} from '@aws-sdk/lib-dynamodb';
+import { handler as createFamily } from '../src/handlers/families/create';
+import { handler as listFamilies } from '../src/handlers/families/list';
+import { handler as getMarriage } from '../src/handlers/marriages/get';
+import { handler as createPerson } from '../src/handlers/people/create';
+import { handler as updatePerson } from '../src/handlers/people/update';
+import { handler as deletePerson } from '../src/handlers/people/delete';
+import { handler as createClash } from '../src/handlers/clashes/create';
+import { makeEvent, parse } from './helpers';
+
+const ddbMock = mockClient(DynamoDBDocumentClient);
+
+const PK = 'MARRIAGE#m1';
+const memberKey = { Key: { PK, SK: 'MEMBER#user-123' } };
+const familyKey = (id: string) => ({ Key: { PK, SK: `FAMILY#${id}` } });
+const family = (id: string, headUserId?: string) => ({
+  PK, SK: `FAMILY#${id}`, entity: 'Family', marriageId: 'm1', familyId: id, name: `Family ${id}`,
+  headUserId, GSI1PK: `JOIN#code-${id}`, GSI1SK: 'FAMILY', createdAt: `2026-12-18T00:00:0${id === 'f1' ? 1 : 2}.000Z`, updatedAt: '',
+});
+const asOrganiser = () => ddbMock.on(GetCommand, memberKey).resolves({ Item: { role: 'organiser', userId: 'user-123' } });
+const asGuestOf = (familyId: string) =>
+  ddbMock.on(GetCommand, memberKey).resolves({ Item: { role: 'guest', familyId, userId: 'user-123' } });
+const p = (extra: Record<string, string> = {}) => ({ marriageId: 'm1', familyId: 'f1', ...extra });
+
+beforeEach(() => {
+  ddbMock.reset();
+  process.env.TABLE_NAME = 'test-table';
+  ddbMock.on(GetCommand).resolves({});
+});
+
+describe('who can do what', () => {
+  it('someone outside the marriage gets 404, not a hint that it exists', async () => {
+    const res = await getMarriage(makeEvent({ params: { marriageId: 'm1' } }));
+    expect(res.statusCode).toBe(404);
+  });
+
+  it('a guest cannot add families', async () => {
+    asGuestOf('f1');
+    const res = await createFamily(makeEvent({ body: { name: 'Mehta' }, params: { marriageId: 'm1' } }));
+    expect(res.statusCode).toBe(403);
+    expect(ddbMock.commandCalls(PutCommand)).toHaveLength(0);
+  });
+
+  it('a plain member cannot edit their family', async () => {
+    asGuestOf('f1');
+    ddbMock.on(GetCommand, familyKey('f1')).resolves({ Item: family('f1', 'first-person') });
+    const res = await createPerson(makeEvent({ body: { name: 'Dadi' }, params: p() }));
+    expect(res.statusCode).toBe(403);
+  });
+
+  it('a head cannot edit another family', async () => {
+    asGuestOf('f1');
+    ddbMock.on(GetCommand, familyKey('f2')).resolves({ Item: family('f2', 'user-123') });
+    const res = await createPerson(makeEvent({ body: { name: 'Dadi' }, params: p({ familyId: 'f2' }) }));
+    expect(res.statusCode).toBe(403);
+  });
+});
+
+describe('families', () => {
+  it('organiser adds a family and gets a join code', async () => {
+    asOrganiser();
+    ddbMock.on(PutCommand).resolves({});
+    const res = await createFamily(makeEvent({ body: { name: ' Mehta ' }, params: { marriageId: 'm1' } }));
+
+    expect(res.statusCode).toBe(201);
+    const { family: f } = parse(res);
+    expect(f.name).toBe('Mehta');
+    expect(f.joinCode).toMatch(/^[A-Za-z0-9_-]{16}$/);
+    const item = ddbMock.commandCalls(PutCommand)[0]!.args[0].input.Item!;
+    expect(item).toMatchObject({ PK, entity: 'Family', GSI1PK: `JOIN#${f.joinCode}`, GSI1SK: 'FAMILY' });
+    expect(item).not.toHaveProperty('joinCode');
+  });
+
+  it('organiser sees every family with its head, people and clashes from one query', async () => {
+    asOrganiser();
+    ddbMock.on(QueryCommand).resolves({
+      Items: [
+        { PK, SK: 'META', entity: 'Marriage' },
+        family('f2'),
+        family('f1', 'u-ravi'),
+        { PK, SK: 'PERSON#f1#p2', entity: 'Person', familyId: 'f1', personId: 'p2', name: 'Dadi', elder: true, wheelchair: true, createdAt: '2' },
+        { PK, SK: 'PERSON#f1#p1', entity: 'Person', familyId: 'f1', personId: 'p1', name: 'Ravi', elder: false, wheelchair: false, userId: 'u-ravi', createdAt: '1' },
+        { PK, SK: 'CLASH#f1#f2', entity: 'Clash', fromFamilyId: 'f1', toFamilyId: 'f2' },
+      ],
+    });
+
+    const { families } = parse(await listFamilies(makeEvent({ params: { marriageId: 'm1' } })));
+
+    expect(ddbMock.commandCalls(QueryCommand)).toHaveLength(1);
+    expect(families.map((f: { familyId: string }) => f.familyId)).toEqual(['f1', 'f2']);
+    expect(families[0]).toMatchObject({
+      joinCode: 'code-f1',
+      head: { personId: 'p1', name: 'Ravi' },
+      clashesWith: ['f2'],
+    });
+    expect(families[0].people).toEqual([
+      expect.objectContaining({ personId: 'p1', hasAccount: true }),
+      expect.objectContaining({ personId: 'p2', elder: true, wheelchair: true, hasAccount: false }),
+    ]);
+    expect(families[0].people[0]).not.toHaveProperty('userId');
+    expect(families[1]).toMatchObject({ head: null, people: [], clashesWith: [] });
+  });
+});
+
+describe('people', () => {
+  beforeEach(() => {
+    asGuestOf('f1');
+    ddbMock.on(GetCommand, familyKey('f1')).resolves({ Item: family('f1', 'user-123') });
+  });
+
+  it('head adds a person without an account', async () => {
+    ddbMock.on(PutCommand).resolves({});
+    const res = await createPerson(makeEvent({ body: { name: 'Dadi', elder: true }, params: p() }));
+    expect(res.statusCode).toBe(201);
+    expect(parse(res).person).toMatchObject({ name: 'Dadi', elder: true, wheelchair: false, hasAccount: false });
+  });
+
+  it('rejects a non-boolean flag', async () => {
+    const res = await createPerson(makeEvent({ body: { name: 'Dadi', elder: 'yes' }, params: p() }));
+    expect(res.statusCode).toBe(400);
+    expect(parse(res).error.details).toEqual({ elder: 'Must be true or false' });
+  });
+
+  it('head edits only the fields sent', async () => {
+    ddbMock.on(UpdateCommand).resolves({ Attributes: { personId: 'p1', name: 'Dadi', elder: true, wheelchair: true } });
+    const res = await updatePerson(makeEvent({ body: { wheelchair: true }, params: p({ personId: 'p1' }) }));
+    expect(res.statusCode).toBe(200);
+    const input = ddbMock.commandCalls(UpdateCommand)[0]!.args[0].input;
+    expect(input.UpdateExpression).toBe('SET #wheelchair = :wheelchair, #updatedAt = :updatedAt');
+    expect(input.Key).toEqual({ PK, SK: 'PERSON#f1#p1' });
+  });
+
+  it('editing a missing person returns 404', async () => {
+    ddbMock.on(UpdateCommand).rejects(Object.assign(new Error('no'), { name: 'ConditionalCheckFailedException' }));
+    const res = await updatePerson(makeEvent({ body: { name: 'X' }, params: p({ personId: 'nope' }) }));
+    expect(res.statusCode).toBe(404);
+  });
+
+  it('cannot remove someone who joined with an account', async () => {
+    ddbMock.on(GetCommand, { Key: { PK, SK: 'PERSON#f1#p1' } }).resolves({ Item: { personId: 'p1', userId: 'u-ravi' } });
+    const res = await deletePerson(makeEvent({ params: p({ personId: 'p1' }) }));
+    expect(res.statusCode).toBe(409);
+    expect(ddbMock.commandCalls(DeleteCommand)).toHaveLength(0);
+  });
+
+  it('removes someone the head added', async () => {
+    ddbMock.on(GetCommand, { Key: { PK, SK: 'PERSON#f1#p2' } }).resolves({ Item: { personId: 'p2' } });
+    ddbMock.on(DeleteCommand).resolves({});
+    const res = await deletePerson(makeEvent({ params: p({ personId: 'p2' }) }));
+    expect(res.statusCode).toBe(204);
+    expect(res.body).toBeUndefined();
+  });
+});
+
+describe('clashes', () => {
+  beforeEach(() => {
+    asGuestOf('f1');
+    ddbMock.on(GetCommand, familyKey('f1')).resolves({ Item: family('f1', 'user-123') });
+  });
+
+  it('head records a clash with another family', async () => {
+    ddbMock.on(GetCommand, familyKey('f2')).resolves({ Item: family('f2') });
+    ddbMock.on(PutCommand).resolves({});
+    const res = await createClash(makeEvent({ body: { otherFamilyId: 'f2' }, params: p() }));
+    expect(res.statusCode).toBe(201);
+    expect(ddbMock.commandCalls(PutCommand)[0]!.args[0].input.Item).toMatchObject({
+      SK: 'CLASH#f1#f2', fromFamilyId: 'f1', toFamilyId: 'f2',
+    });
+  });
+
+  it('cannot clash with itself', async () => {
+    const res = await createClash(makeEvent({ body: { otherFamilyId: 'f1' }, params: p() }));
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('the other family must exist', async () => {
+    const res = await createClash(makeEvent({ body: { otherFamilyId: 'ghost' }, params: p() }));
+    expect(res.statusCode).toBe(404);
+    expect(ddbMock.commandCalls(PutCommand)).toHaveLength(0);
+  });
+});

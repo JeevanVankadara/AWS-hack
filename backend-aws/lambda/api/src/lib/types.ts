@@ -7,17 +7,38 @@ import type {
 export type AuthedEvent = APIGatewayProxyEventV2WithJWTAuthorizer;
 export type ApiResult = APIGatewayProxyStructuredResultV2;
 
-/** A marriage (wedding event) as returned by the API. */
-export interface Marriage {
+/** Worked out from the wedding date (see lib/status.ts); never stored. */
+export type MarriageStatus = 'Completed' | 'Ongoing' | 'Going to happen';
+
+/** What the signed-in user is in a marriage. "head" is worked out from the family's headUserId. */
+export type MarriageRole = 'organiser' | 'head' | 'member';
+
+/** Account type saved in the user's profile. */
+export type UserType = 'organiser' | 'attendant';
+
+/** Every item in the single table has these keys. */
+interface Keys {
+  PK: string;
+  SK: string;
+}
+
+// ---------- Marriage: PK = MARRIAGE#<id>, SK = META ----------
+
+/** Marriage fields that are saved. There is one venue, so it is not stored. */
+interface MarriageFields {
   marriageId: string;
   title: string;
   brideName: string;
   groomName: string;
   /** Wedding date, YYYY-MM-DD. */
   date: string;
-  venue: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** A marriage as returned by the API. */
+export interface Marriage extends MarriageFields {
+  status: MarriageStatus;
 }
 
 /** Body accepted by POST /marriages. */
@@ -26,13 +47,104 @@ export interface CreateMarriageInput {
   brideName: string;
   groomName: string;
   date: string;
-  venue: string | null;
 }
 
-/** A marriage as stored in DynamoDB (API fields plus keys). */
-export interface MarriageItem extends Marriage {
-  PK: string;
-  SK: string;
+export interface MarriageItem extends MarriageFields, Keys {
   entity: 'Marriage';
-  ownerId: string;
 }
+
+// ---------- Membership: PK = MARRIAGE#<id>, SK = MEMBER#<userId> ----------
+// GSI1PK = USER#<userId>, GSI1SK = MARRIAGE#<id> lists "my marriages" without storing the fact twice.
+
+export interface MemberItem extends Keys {
+  entity: 'Member';
+  marriageId: string;
+  userId: string;
+  /** "guest" = joined through a family link. Whether a guest is head is on the family item. */
+  role: 'organiser' | 'guest';
+  familyId?: string;
+  GSI1PK: string;
+  GSI1SK: string;
+  joinedAt: string;
+}
+
+// ---------- Family: PK = MARRIAGE#<id>, SK = FAMILY#<familyId> ----------
+// GSI1PK = JOIN#<code> finds the family from its join link. The code is stored only there.
+
+export interface FamilyItem extends Keys {
+  entity: 'Family';
+  marriageId: string;
+  familyId: string;
+  name: string;
+  /** Set once, by the first person who joins. */
+  headUserId?: string;
+  GSI1PK: string;
+  GSI1SK: 'FAMILY';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Family {
+  familyId: string;
+  name: string;
+  joinCode: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ---------- Person (a seat): PK = MARRIAGE#<id>, SK = PERSON#<familyId>#<personId> ----------
+
+export interface PersonItem extends Keys {
+  entity: 'Person';
+  marriageId: string;
+  familyId: string;
+  personId: string;
+  name: string;
+  elder: boolean;
+  wheelchair: boolean;
+  /** Set when the person joined with their own account. */
+  userId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Person {
+  personId: string;
+  name: string;
+  elder: boolean;
+  wheelchair: boolean;
+  hasAccount: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Fields a head may send when adding or editing a person. */
+export interface PersonInput {
+  name?: string;
+  elder?: boolean;
+  wheelchair?: boolean;
+}
+
+// ---------- Clash: PK = MARRIAGE#<id>, SK = CLASH#<fromFamilyId>#<toFamilyId> ----------
+// "from" asked to be kept apart from "to". Only "from" and the organiser can see it.
+
+export interface ClashItem extends Keys {
+  entity: 'Clash';
+  marriageId: string;
+  fromFamilyId: string;
+  toFamilyId: string;
+  createdAt: string;
+}
+
+// ---------- Profile: PK = USER#<userId>, SK = PROFILE ----------
+
+export interface ProfileItem extends Keys {
+  entity: 'User';
+  userId: string;
+  userType: UserType;
+  email?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type TableItem = MarriageItem | MemberItem | FamilyItem | PersonItem | ClashItem | ProfileItem;

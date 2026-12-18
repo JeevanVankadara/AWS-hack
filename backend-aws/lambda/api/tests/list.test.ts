@@ -1,24 +1,31 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { mockClient } from 'aws-sdk-client-mock';
-import { DynamoDBDocumentClient, QueryCommand } from '@aws-sdk/lib-dynamodb';
+import { BatchGetCommand, DynamoDBDocumentClient, QueryCommand } from '@aws-sdk/lib-dynamodb';
 import { handler } from '../src/handlers/marriages/list';
 import { makeEvent, parse } from './helpers';
 
 const ddbMock = mockClient(DynamoDBDocumentClient);
 
-const item = (id: string, date: string, createdAt = '2026-12-01T00:00:00.000Z') => ({
-  PK: 'USER#user-123',
-  SK: `MARRIAGE#${id}`,
+const marriage = (id: string, date: string, createdAt = '2026-12-01T00:00:00.000Z') => ({
+  PK: `MARRIAGE#${id}`,
+  SK: 'META',
   entity: 'Marriage',
-  ownerId: 'user-123',
   marriageId: id,
   title: `Wedding ${id}`,
   brideName: 'B',
   groomName: 'G',
   date,
-  venue: null,
   createdAt,
   updatedAt: createdAt,
+});
+const member = (id: string, role: 'organiser' | 'guest', familyId?: string) => ({
+  PK: `MARRIAGE#${id}`,
+  SK: 'MEMBER#user-123',
+  entity: 'Member',
+  marriageId: id,
+  userId: 'user-123',
+  role,
+  familyId,
 });
 
 beforeEach(() => {
@@ -27,31 +34,52 @@ beforeEach(() => {
 });
 
 describe('GET /marriages handler', () => {
-  it('queries only the signed-in user\'s marriages', async () => {
+  it('looks up only the signed-in user\'s memberships in GSI1', async () => {
     ddbMock.on(QueryCommand).resolves({ Items: [] });
     const res = await handler(makeEvent());
 
     expect(res.statusCode).toBe(200);
     expect(parse(res)).toEqual({ marriages: [] });
     const input = ddbMock.commandCalls(QueryCommand)[0]!.args[0].input;
-    expect(input.TableName).toBe('test-table');
+    expect(input.IndexName).toBe('GSI1');
     expect(input.ExpressionAttributeValues).toEqual({ ':pk': 'USER#user-123', ':sk': 'MARRIAGE#' });
+    expect(ddbMock.commandCalls(BatchGetCommand)).toHaveLength(0);
   });
 
-  it('follows pagination, sorts by date, and hides internal fields', async () => {
+  it('returns each marriage with the user\'s role, sorted by date, without internal fields', async () => {
     ddbMock
       .on(QueryCommand)
-      .resolvesOnce({ Items: [item('c', '2027-03-01')], LastEvaluatedKey: { PK: 'x', SK: 'y' } })
-      .resolvesOnce({ Items: [item('a', '2027-01-10'), item('b', '2027-01-10', '2026-11-01T00:00:00.000Z')] });
+      .resolvesOnce({ Items: [member('c', 'organiser')], LastEvaluatedKey: { PK: 'x', SK: 'y' } })
+      .resolvesOnce({ Items: [member('a', 'guest', 'fa'), member('b', 'guest', 'fb')] });
+    ddbMock.on(BatchGetCommand).resolves({
+      Responses: {
+        'test-table': [
+          marriage('c', '2027-03-01'),
+          marriage('a', '2027-01-10'),
+          marriage('b', '2027-01-10', '2026-11-01T00:00:00.000Z'),
+          { PK: 'MARRIAGE#a', SK: 'FAMILY#fa', entity: 'Family', headUserId: 'user-123' },
+          { PK: 'MARRIAGE#b', SK: 'FAMILY#fb', entity: 'Family', headUserId: 'someone-else' },
+        ],
+      },
+    });
 
-    const res = await handler(makeEvent());
-    const { marriages } = parse(res);
+    const { marriages } = parse(await handler(makeEvent()));
 
     expect(ddbMock.commandCalls(QueryCommand)).toHaveLength(2);
-    expect(ddbMock.commandCalls(QueryCommand)[1]!.args[0].input.ExclusiveStartKey).toEqual({ PK: 'x', SK: 'y' });
-    expect(marriages.map((m: { marriageId: string }) => m.marriageId)).toEqual(['b', 'a', 'c']);
+    expect(marriages.map((m: { marriageId: string; role: string }) => [m.marriageId, m.role])).toEqual([
+      ['b', 'member'],
+      ['a', 'head'],
+      ['c', 'organiser'],
+    ]);
+    expect(marriages[0].status).toBe('Going to happen');
     expect(marriages[0]).not.toHaveProperty('PK');
-    expect(marriages[0]).not.toHaveProperty('ownerId');
+    expect(marriages[0]).not.toHaveProperty('venue');
+  });
+
+  it('skips a membership whose marriage is missing', async () => {
+    ddbMock.on(QueryCommand).resolves({ Items: [member('gone', 'organiser')] });
+    ddbMock.on(BatchGetCommand).resolves({ Responses: { 'test-table': [] } });
+    expect(parse(await handler(makeEvent()))).toEqual({ marriages: [] });
   });
 
   it('returns 401 without a user id', async () => {

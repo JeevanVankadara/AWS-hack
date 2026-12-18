@@ -1,5 +1,11 @@
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
+import {
+  BatchGetCommand,
+  DynamoDBDocumentClient,
+  GetCommand,
+  QueryCommand,
+  type QueryCommandInput,
+} from '@aws-sdk/lib-dynamodb';
 
 /** Shared client, created once per Lambda container. */
 export const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}), {
@@ -12,13 +18,80 @@ export function tableName(): string {
   return name;
 }
 
+/** The one secondary index. It is shared ("overloaded") by memberships and families. */
+export const GSI1 = 'GSI1';
+
 /**
- * Single-table key layout.
- *   Marriage:  PK = USER#<ownerId>   SK = MARRIAGE#<marriageId>
- * Keying marriages under the owner means a user can only ever read their own.
+ * Single-table key layout. Everything about one marriage shares PK = MARRIAGE#<id>,
+ * so one query reads the whole marriage (the seating solver needs that).
+ *
+ *   Marriage   MARRIAGE#<id>  META
+ *   Member     MARRIAGE#<id>  MEMBER#<userId>                 GSI1: USER#<userId> / MARRIAGE#<id>
+ *   Family     MARRIAGE#<id>  FAMILY#<familyId>               GSI1: JOIN#<code>   / FAMILY
+ *   Person     MARRIAGE#<id>  PERSON#<familyId>#<personId>
+ *   Clash      MARRIAGE#<id>  CLASH#<fromFamilyId>#<toFamilyId>
+ *   Profile    USER#<userId>  PROFILE
  */
 export const keys = {
   userPk: (userId: string) => `USER#${userId}`,
-  marriageSk: (marriageId: string) => `MARRIAGE#${marriageId}`,
+  profileSk: 'PROFILE',
+  marriagePk: (marriageId: string) => `MARRIAGE#${marriageId}`,
+  metaSk: 'META',
+  memberSk: (userId: string) => `MEMBER#${userId}`,
+  familySk: (familyId: string) => `FAMILY#${familyId}`,
+  personSk: (familyId: string, personId: string) => `PERSON#${familyId}#${personId}`,
+  personPrefix: (familyId: string) => `PERSON#${familyId}#`,
+  clashSk: (fromFamilyId: string, toFamilyId: string) => `CLASH#${fromFamilyId}#${toFamilyId}`,
+  clashPrefix: (fromFamilyId: string) => `CLASH#${fromFamilyId}#`,
+  /** GSI1 sort key on membership items. */
+  marriageGsiSk: (marriageId: string) => `MARRIAGE#${marriageId}`,
   marriagePrefix: 'MARRIAGE#',
+  /** GSI1 partition key on family items. */
+  joinGsi: (code: string) => `JOIN#${code}`,
+  joinPrefix: 'JOIN#',
 };
+
+export interface ItemKey {
+  PK: string;
+  SK: string;
+}
+
+export async function getItem<T>(key: ItemKey): Promise<T | undefined> {
+  const res = await ddb.send(new GetCommand({ TableName: tableName(), Key: key }));
+  return res.Item as T | undefined;
+}
+
+/** Runs a query and follows every page. */
+export async function queryAll<T>(input: Omit<QueryCommandInput, 'TableName'>): Promise<T[]> {
+  const items: T[] = [];
+  let startKey: QueryCommandInput['ExclusiveStartKey'];
+  do {
+    const page = await ddb.send(new QueryCommand({ ...input, TableName: tableName(), ExclusiveStartKey: startKey }));
+    items.push(...((page.Items ?? []) as T[]));
+    startKey = page.LastEvaluatedKey;
+  } while (startKey);
+  return items;
+}
+
+/** Reads many items by key (100 per request), retrying any DynamoDB leaves unprocessed. */
+export async function batchGetAll<T>(keyList: ItemKey[]): Promise<T[]> {
+  const unique = [...new Map(keyList.map((k) => [`${k.PK}|${k.SK}`, k])).values()];
+  const table = tableName();
+  const items: T[] = [];
+  for (let i = 0; i < unique.length; i += 100) {
+    let pending: ItemKey[] = unique.slice(i, i + 100);
+    for (let attempt = 0; pending.length > 0; attempt++) {
+      if (attempt === 5) throw new Error('DynamoDB kept items unprocessed');
+      const res = await ddb.send(new BatchGetCommand({ RequestItems: { [table]: { Keys: pending } } }));
+      items.push(...((res.Responses?.[table] ?? []) as T[]));
+      pending = (res.UnprocessedKeys?.[table]?.Keys ?? []) as ItemKey[];
+    }
+  }
+  return items;
+}
+
+/** True when a write was refused because its condition did not hold. */
+export function isConditionFailure(err: unknown): boolean {
+  const name = (err as { name?: string } | null)?.name;
+  return name === 'ConditionalCheckFailedException' || name === 'TransactionCanceledException';
+}
