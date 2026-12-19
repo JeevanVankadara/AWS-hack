@@ -78,19 +78,17 @@ function buildTables(): HallTable[] {
 }
 
 export const TABLES: HallTable[] = buildTables();
+/** A wheelchair needs extra room, so it takes two seat spaces. */
+export function seatsNeeded(people: Array<{ wheelchair: boolean }>): number {
+  return people.reduce((n, p) => n + (p.wheelchair ? 2 : 1), 0);
+}
+
 export const TOTAL_SEATS = TABLES.length * HALL.seatsPerTable;
 
 const BY_ID = new Map(TABLES.map((t) => [t.id, t]));
 export function getTable(id: string): HallTable | undefined {
   return BY_ID.get(id);
 }
-
-export function tableDistance(a: HallTable, b: HallTable): number {
-  return Math.hypot(a.x - b.x, a.y - b.y);
-}
-
-/** Tables closer than this (hall units) count as neighbours. */
-export const NEIGHBOUR_DISTANCE = 190;
 
 export function seatCode(table: string, seat: number): string {
   return `${table}-S${String(seat).padStart(2, "0")}`;

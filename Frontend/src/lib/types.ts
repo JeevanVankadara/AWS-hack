@@ -41,6 +41,15 @@ export interface Plan {
   movedIds: string[];
 }
 
+/** The latest run of the solver on the server. */
+export interface PlanRun {
+  runId: string;
+  status: "running" | "done" | "failed";
+  mode: "adjust" | "fresh";
+  startedAt: string;
+  version: number | null;
+}
+
 export interface Marriage {
   id: string;
   brideName: string;
@@ -51,8 +60,10 @@ export interface Marriage {
   role: Role;
   /** The family the signed-in user belongs to; null for the organiser. */
   myFamily: { familyId: string; name: string } | null;
-  /** Seating plans are kept in this browser until the solver runs on the server. */
+  /** The latest approved plan and, for the organiser, the draft after it. Empty until the marriage is loaded. */
   plans: Plan[];
+  /** Organiser only: whether the server is making a plan. */
+  planRun: PlanRun | null;
   createdAt: string;
 }
 

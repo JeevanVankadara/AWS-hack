@@ -14,15 +14,14 @@ import {
   currentProfile,
   type CognitoProfile,
 } from "./auth";
-import { TOTAL_SEATS } from "./hall";
-import { seatsNeeded, solveSeating } from "./solver";
-import type { AppState, Family, FieldErrors, Marriage, Person, Plan, Relation, RelationType, Role, Rsvp, Side, User } from "./types";
+import { TOTAL_SEATS, seatsNeeded } from "./hall";
+import type { AppState, Family, FieldErrors, Marriage, Person, Plan, PlanRun, Relation, RelationType, Role, Rsvp, Side, User } from "./types";
 
 /**
  * The app's data, read from the real API (Cognito + API Gateway + DynamoDB).
  * Pages read it synchronously through useApp(); every change goes to the API first and the
  * store is refreshed from the server's answer, so what you see is what is saved.
- * Seating plans are the only thing kept in this browser, until the solver runs on the server.
+ * Seating plans are made and kept on the server too.
  */
 
 let state: AppState | null = null;
@@ -68,27 +67,6 @@ function apiFail(err: unknown): { ok: false; errors: FieldErrors } {
   return fail({ form: (err as Error | null)?.message ?? "Something went wrong." });
 }
 
-// ----------------------------------------------------------- plans (local)
-
-const planKey = (marriageId: string) => `mandap-plans:${marriageId}`;
-
-function readPlans(marriageId: string): Plan[] {
-  try {
-    const raw = window.localStorage.getItem(planKey(marriageId));
-    return raw ? (JSON.parse(raw) as Plan[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function writePlans(marriageId: string, plans: Plan[]) {
-  try {
-    window.localStorage.setItem(planKey(marriageId), JSON.stringify(plans));
-  } catch {
-    // Storage full or blocked: the plan stays in memory.
-  }
-}
-
 // ------------------------------------------------------------ mapping
 
 function toMarriage(m: ApiMarriage, old: Marriage | undefined, myFamily?: Marriage["myFamily"]): Marriage {
@@ -100,7 +78,8 @@ function toMarriage(m: ApiMarriage, old: Marriage | undefined, myFamily?: Marria
     date: m.date,
     role: m.role,
     myFamily: myFamily !== undefined ? myFamily : (old?.myFamily ?? null),
-    plans: old?.plans ?? readPlans(m.marriageId),
+    plans: old?.plans ?? [],
+    planRun: old?.planRun ?? null,
     createdAt: m.createdAt,
   };
 }
@@ -224,9 +203,11 @@ export async function loadMarriage(marriageId: string): Promise<void> {
     people = fam.family.people.map((p) => toPerson(fam.family.familyId, p));
   }
 
+  const { plans, run } = await fetchPlans(marriageId);
+
   set((s) => {
     const old = s.marriages.find((m) => m.id === marriageId);
-    const marriage = toMarriage(res.marriage, old, res.myFamily);
+    const marriage = { ...toMarriage(res.marriage, old, res.myFamily), plans, planRun: run };
     const ids = new Set(s.families.filter((f) => f.marriageId === marriageId).map((f) => f.familyId));
     return {
       ...s,
@@ -773,52 +754,71 @@ export async function removeRelation(a: string, b: string): Promise<Result> {
 
 // -------------------------------------------------------------------- plans
 
-function mapMarriage(s: AppState, id: string, fn: (m: Marriage) => Marriage): AppState {
-  return {
-    ...s,
-    marriages: s.marriages.map((m) => {
-      if (m.id !== id) return m;
-      const next = fn(m);
-      writePlans(id, next.plans);
-      return next;
-    }),
-  };
+interface ApiPlans {
+  plans: Plan[];
+  run: PlanRun | null;
 }
 
-const now = () => new Date().toISOString();
+const POLL_MS = 2000;
 
-/** Build a draft plan in the browser. A draft is never published until the organiser approves it. */
-export function generatePlan(marriageId: string, mode: "adjust" | "fresh"): Plan | null {
-  if (!state) return null;
-  const marriage = state.marriages.find((m) => m.id === marriageId);
-  if (!marriage) return null;
-  const fams = marriageFamilies(state, marriageId);
-  const ids = new Set(fams.map((f) => f.familyId));
-  const base = approvedPlan(marriage) ?? latestPlan(marriage);
-  const solved = solveSeating({
-    families: fams,
-    people: state.people.filter((p) => ids.has(p.familyId)),
-    relations: state.relations.filter((r) => r.marriageId === marriageId),
-    previous: base?.seats,
-    mode: base ? mode : "fresh",
-  });
-  const kept = marriage.plans.filter((p) => p.status === "approved");
-  const version = (kept[kept.length - 1]?.version ?? 0) + 1;
-  const plan: Plan = { version, status: "draft", mode, createdAt: now(), ...solved };
-  set((s) => mapMarriage(s, marriageId, (m) => ({ ...m, plans: [...kept, plan] })));
-  return plan;
+function fetchPlans(marriageId: string): Promise<ApiPlans> {
+  return api<ApiPlans>("GET", `/marriages/${marriageId}/plans`);
 }
 
-export function approvePlan(marriageId: string) {
-  set((s) =>
-    mapMarriage(s, marriageId, (m) => ({
-      ...m,
-      plans: m.plans.map((p, i) => (i === m.plans.length - 1 ? { ...p, status: "approved" } : p)),
-    })),
-  );
+function setPlans(marriageId: string, { plans, run }: ApiPlans) {
+  set((s) => ({ ...s, marriages: s.marriages.map((m) => (m.id === marriageId ? { ...m, plans, planRun: run } : m)) }));
 }
 
-/** Throw away the current draft and go back to the last approved plan. */
-export function undoDraft(marriageId: string) {
-  set((s) => mapMarriage(s, marriageId, (m) => ({ ...m, plans: m.plans.filter((p) => p.status === "approved") })));
+/** Starts the solver on the server; `planRun` is "running" until waitForPlan sees the result. */
+export async function generatePlan(marriageId: string, mode: "adjust" | "fresh"): Promise<Result> {
+  try {
+    const { run } = await api<{ run: PlanRun }>("POST", `/marriages/${marriageId}/plans`, { mode });
+    set((s) => ({ ...s, marriages: s.marriages.map((m) => (m.id === marriageId ? { ...m, planRun: run } : m)) }));
+    return { ok: true };
+  } catch (err) {
+    return apiFail(err);
+  }
+}
+
+/** Asks the server until the running plan is ready or has failed. Returns null when stopped through the signal. */
+export async function waitForPlan(marriageId: string, signal: AbortSignal): Promise<PlanRun | null> {
+  while (!signal.aborted) {
+    await new Promise((resolve) => window.setTimeout(resolve, POLL_MS));
+    if (signal.aborted) break;
+    let res: ApiPlans;
+    try {
+      res = await fetchPlans(marriageId);
+    } catch (err) {
+      // A dropped connection does not stop the solver, so keep asking.
+      if (err instanceof ApiError && err.code === "NETWORK") continue;
+      throw err;
+    }
+    if (res.run?.status === "running") continue;
+    if (signal.aborted) break;
+    setPlans(marriageId, res);
+    return res.run;
+  }
+  return null;
+}
+
+/** Makes the draft on screen visible to the families. */
+export async function approvePlan(marriageId: string, plan: Plan): Promise<Result> {
+  try {
+    await api("POST", `/marriages/${marriageId}/plans/${plan.version}/approve`, { createdAt: plan.createdAt });
+    setPlans(marriageId, await fetchPlans(marriageId));
+    return { ok: true };
+  } catch (err) {
+    return apiFail(err);
+  }
+}
+
+/** Throws away the current draft and goes back to the last approved plan. */
+export async function undoDraft(marriageId: string, plan: Plan): Promise<Result> {
+  try {
+    await api("DELETE", `/marriages/${marriageId}/plans/${plan.version}`);
+    setPlans(marriageId, await fetchPlans(marriageId));
+    return { ok: true };
+  } catch (err) {
+    return apiFail(err);
+  }
 }

@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ChevronDown, CircleCheck, Download, GitCompareArrows, Loader2, PanelBottomOpen, Printer, RefreshCw, Sparkles, TriangleAlert, Undo2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, CircleCheck, Download, GitCompareArrows, Loader2, PanelBottomOpen, Printer, RefreshCw, Smile, Sparkles, TriangleAlert, Undo2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDialog, Pill } from "@/components/common";
+import { FamilySearch } from "@/components/family-search";
 import { FloorLegend, FloorPlan, type Occupant } from "@/components/floor-plan";
 import { OrganiserOnly } from "@/components/organiser-only";
 import { useMarriage, useSession } from "@/components/session";
@@ -17,9 +18,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { downloadBlob, toCsv } from "@/lib/download";
 import { famColor } from "@/lib/format";
+import { planHappiness } from "@/lib/happiness";
 import { HALL, WARMTH_LABELS, doorLabel, getTable, seatCode } from "@/lib/hall";
 import { planOccupants } from "@/lib/occupants";
-import { approvePlan, approvedPlan, changedFamilies, generatePlan, latestPlan, marriageFamilies, marriageStats, undoDraft } from "@/lib/store";
+import { approvePlan, approvedPlan, changedFamilies, generatePlan, latestPlan, marriageFamilies, marriageStats, undoDraft, waitForPlan } from "@/lib/store";
 import type { Family, Plan } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -41,7 +43,6 @@ export const Route = createFileRoute("/marriages/$id/seating")({
   ),
 });
 
-const PHASES = ["Checking families…", "Building plan…", "Verifying…"];
 type PanelTab = "table" | "family" | "why" | "problems";
 
 function Seating() {
@@ -56,12 +57,9 @@ function Seating() {
   const [showWarmth, setShowWarmth] = useState(false);
   const [problemsOnly, setProblemsOnly] = useState(false);
   const [compare, setCompare] = useState(false);
-  const [phase, setPhase] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
   const [confirmFresh, setConfirmFresh] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const timers = useRef<number[]>([]);
-
-  useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
 
   const plan = latestPlan(marriage);
   const approved = approvedPlan(marriage);
@@ -70,27 +68,42 @@ function Seating() {
   const stats = marriageStats(app, id);
   const changed = changedFamilies(app, marriage);
   const occupants = useMemo(() => planOccupants(app, id, plan), [app, id, plan]);
+  const happiness = useMemo(
+    () => (plan ? planHappiness(plan, marriageFamilies(app, id), app.people, app.relations.filter((rel) => rel.marriageId === id)) : null),
+    [app, id, plan],
+  );
   const canCompare = Boolean(isDraft && approved && plan && plan.movedIds.length > 0);
   const comparing = compare && canCompare;
   const problemTables = useMemo(() => new Set((plan?.problems ?? []).map((p) => p.table).filter((t): t is string => t !== null)), [plan]);
-  const generating = phase !== null;
+  const runId = marriage.planRun?.status === "running" ? marriage.planRun.runId : null;
+  const generating = runId !== null;
   const blockedReason = stats.joined === 0 ? "No family has joined yet." : stats.coming === 0 ? "No family has said it is coming yet." : null;
 
-  const run = (mode: "adjust" | "fresh") => {
-    if (generating) return;
-    setPhase(0);
-    timers.current = [
-      window.setTimeout(() => setPhase(1), 700),
-      window.setTimeout(() => setPhase(2), 1400),
-      window.setTimeout(() => {
-        const next = generatePlan(id, mode);
-        setPhase(null);
+  // Also picks up a run started before this page was opened or reloaded.
+  useEffect(() => {
+    if (!runId) return;
+    const stop = new AbortController();
+    waitForPlan(id, stop.signal)
+      .then((done) => {
+        if (!done) return;
         setSelectedTable(null);
-        if (next) toast.success(`Draft v${next.version} ready`);
+        if (done.status === "done") toast.success(`Draft v${done.version} ready`);
         else toast.error("The plan could not be generated. Try again.");
-      }, 2100),
-    ];
+      })
+      .catch(() => toast.error("Could not check on the plan. Reload the page to see it."));
+    return () => stop.abort();
+  }, [id, runId]);
+
+  /** Does one plan action at a time and reports how it went. */
+  const act = async (action: () => ReturnType<typeof generatePlan>, success?: string) => {
+    if (busy || generating) return;
+    setBusy(true);
+    const res = await action();
+    setBusy(false);
+    if (!res.ok) toast.error(Object.values(res.errors)[0] ?? "Something went wrong.");
+    else if (success) toast.success(success);
   };
+  const run = (mode: "adjust" | "fresh") => void act(() => generatePlan(id, mode));
 
   const selectTable = (tid: string) => {
     setSelectedTable(tid);
@@ -136,6 +149,11 @@ function Seating() {
               Confidence <span className="font-semibold text-foreground tabular-nums">{plan.confidence}%</span>
             </span>
           ) : null}
+          {happiness ? (
+            <span className="flex items-center gap-1 text-sm text-muted-foreground" title="How many of the families' wishes this plan meets, averaged over everyone coming">
+              <Smile className="size-4" /> Happiness <span className="font-semibold text-foreground tabular-nums">{happiness.score}/100</span>
+            </span>
+          ) : null}
         </div>
         <div className="flex items-center gap-2">
           <Switch id="compare" checked={comparing} disabled={!canCompare} onCheckedChange={setCompare} />
@@ -145,12 +163,12 @@ function Seating() {
         </div>
         {plan ? (
           <div className="flex">
-            <Button className="rounded-r-none" disabled={generating || blockedReason !== null} onClick={() => run("adjust")}>
+            <Button className="rounded-r-none" disabled={busy || generating || blockedReason !== null} onClick={() => run("adjust")}>
               <RefreshCw /> Regenerate
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button className="rounded-l-none border-l border-primary-foreground/30 px-2" aria-label="Regenerate options" disabled={generating || blockedReason !== null}>
+                <Button className="rounded-l-none border-l border-primary-foreground/30 px-2" aria-label="Regenerate options" disabled={busy || generating || blockedReason !== null}>
                   <ChevronDown />
                 </Button>
               </DropdownMenuTrigger>
@@ -200,19 +218,19 @@ function Seating() {
           </p>
           <Button
             variant="outline"
+            disabled={busy}
             onClick={() => {
-              undoDraft(id);
               setCompare(false);
-              toast.success(approved ? "Back to the approved plan" : "Draft removed");
+              void act(() => undoDraft(id, plan), approved ? "Back to the approved plan" : "Draft removed");
             }}
           >
             <Undo2 /> Undo
           </Button>
           <Button
+            disabled={busy}
             onClick={() => {
-              approvePlan(id);
               setCompare(false);
-              toast.success(`Plan v${plan.version} approved`);
+              void act(() => approvePlan(id, plan), `Plan v${plan.version} approved`);
             }}
           >
             <CircleCheck /> Approve
@@ -240,19 +258,12 @@ function Seating() {
             </div>
             <div className="flex items-center gap-2">
               <Label htmlFor="highlight-family" className="font-normal">Highlight</Label>
-              <Select value={familyId ?? "none"} onValueChange={(v) => setFamilyId(v === "none" ? null : v)}>
-                <SelectTrigger id="highlight-family" className="h-8 w-44">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">No family</SelectItem>
-                  {families.map((f) => (
-                    <SelectItem key={f.familyId} value={f.familyId}>
-                      {f.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <FamilySearch id="highlight-family" families={families} value={familyId} onChange={setFamilyId} happiness={happiness?.families} />
+              {familyId && happiness?.families.has(familyId) ? (
+                <span className="text-sm text-muted-foreground">
+                  Happiness <span className="font-semibold text-foreground tabular-nums">{happiness.families.get(familyId)}/100</span>
+                </span>
+              ) : null}
             </div>
             <Button variant="outline" size="sm" className="ml-auto lg:hidden" onClick={() => setSheetOpen(true)}>
               <PanelBottomOpen /> Details
@@ -276,7 +287,7 @@ function Seating() {
                 <div className="surface shadow-pop max-w-sm p-6 text-center">
                   <h2 className="heading text-2xl">The hall is empty</h2>
                   <p className="mt-2 text-sm text-muted-foreground">40 tables, 400 seats. One click seats every family that is coming.</p>
-                  <Button size="lg" className="mt-4" disabled={blockedReason !== null} onClick={() => run("fresh")}>
+                  <Button size="lg" className="mt-4" disabled={busy || blockedReason !== null} onClick={() => run("fresh")}>
                     <Sparkles /> Generate the first plan
                   </Button>
                   {blockedReason ? <p className="mt-2 text-xs font-medium text-warning">{blockedReason}</p> : null}
@@ -285,13 +296,11 @@ function Seating() {
             ) : null}
             {generating ? (
               <div className="absolute inset-0 grid place-items-center bg-background/70 backdrop-blur-sm" role="status" aria-live="polite">
-                <div className="surface shadow-pop grid w-64 gap-3 p-5">
-                  {PHASES.map((p, i) => (
-                    <p key={p} className={cn("flex items-center gap-2 text-sm", i > (phase ?? 0) && "text-muted-foreground/60")}>
-                      {i < (phase ?? 0) ? <CircleCheck className="size-4 text-success" /> : i === phase ? <Loader2 className="size-4 animate-spin text-primary" /> : <span className="size-4" />}
-                      {p}
-                    </p>
-                  ))}
+                <div className="surface shadow-pop grid w-72 gap-1 p-5">
+                  <p className="flex items-center gap-2 font-medium">
+                    <Loader2 className="size-4 animate-spin text-primary" /> Building the plan…
+                  </p>
+                  <p className="text-sm text-muted-foreground">A full hall can take about a minute. You can leave this page; the plan will be here when you come back.</p>
                 </div>
               </div>
             ) : null}

@@ -584,7 +584,125 @@ Resources:
         EntryPoints:
           - src/handlers/hall/get.ts
 
-  # ---------- Seating ----------
+  # ---------- Seating plans ----------
+  # Runs in the background, started by GeneratePlanFunction. See docs/cp-sat-seating.md.
+  SolverFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/solver/
+      Handler: handler.handler
+      Runtime: python3.13
+      MemorySize: 1769 # one full CPU; the solver uses one thread
+      Timeout: 120
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AppTable
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0 # the organiser presses Regenerate instead
+    Metadata:
+      BuildMethod: makefile
+
+  GeneratePlanFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/api/
+      Handler: generate.handler
+      Environment:
+        Variables:
+          SOLVER_FUNCTION: !Ref SolverFunction
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AppTable
+        - LambdaInvokePolicy:
+            FunctionName: !Ref SolverFunction
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /marriages/{marriageId}/plans
+            Method: POST
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Target: es2022
+        Minify: true
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/plans/generate.ts
+
+  ListPlansFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/api/
+      Handler: list.handler
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref AppTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /marriages/{marriageId}/plans
+            Method: GET
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Target: es2022
+        Minify: true
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/plans/list.ts
+
+  ApprovePlanFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/api/
+      Handler: approve.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AppTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /marriages/{marriageId}/plans/{version}/approve
+            Method: POST
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Target: es2022
+        Minify: true
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/plans/approve.ts
+
+  DeletePlanFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/api/
+      Handler: delete.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AppTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /marriages/{marriageId}/plans/{version}
+            Method: DELETE
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Target: es2022
+        Minify: true
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/plans/delete.ts
+
   # Rule checker: scores an existing seating plan and says which rules and relations hold.
   # No HTTP route yet: invoked directly (later by Step Functions after the solver, or by the plans API).
   # Event: { marriageId, seats: { [personId]: { table: "T14", seat: 6 } } }
