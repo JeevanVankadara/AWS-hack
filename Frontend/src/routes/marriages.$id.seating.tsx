@@ -149,6 +149,20 @@ function Seating() {
               Confidence <span className="font-semibold text-foreground tabular-nums">{plan.confidence}%</span>
             </span>
           ) : null}
+          {plan?.check ? (
+            <span
+              className="flex items-center gap-1 text-sm text-muted-foreground"
+              title={
+                plan.check.violations.length === 0
+                  ? "The rule checker found no broken rule"
+                  : plan.check.violations.slice(0, 8).map((v) => `${v.kind === "hard" ? "Must" : "Wish"}: ${v.message}`).join("\n")
+              }
+            >
+              {plan.check.valid ? <CircleCheck className="size-4" /> : <TriangleAlert className="size-4 text-destructive" />} Rule check{" "}
+              <span className="font-semibold text-foreground tabular-nums">{plan.check.score}/100</span>
+              {plan.check.valid ? null : <span className="text-destructive">({plan.check.summary.hardViolations} must-rules broken)</span>}
+            </span>
+          ) : null}
           {happiness ? (
             <span className="flex items-center gap-1 text-sm text-muted-foreground" title="How many of the families' wishes this plan meets, averaged over everyone coming">
               <Smile className="size-4" /> Happiness <span className="font-semibold text-foreground tabular-nums">{happiness.score}/100</span>

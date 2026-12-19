@@ -21,6 +21,7 @@ export function toPlan(item: PlanItem): Plan {
     confidence: item.confidence,
     movedIds: item.movedIds,
     createdAt: item.createdAt,
+    ...(item.check ? { check: item.check } : {}),
   };
 }
 
@@ -32,6 +33,7 @@ export function toGuestPlan(item: PlanItem, personIds: ReadonlySet<string>): Pla
     reasons: {},
     problems: [],
     movedIds: [],
+    check: undefined,
   };
 }
 

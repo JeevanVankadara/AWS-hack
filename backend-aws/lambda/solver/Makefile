@@ -7,4 +7,4 @@ build-SolverFunction:
 	rm -rf "$(ARTIFACTS_DIR)/pandas/tests" "$(ARTIFACTS_DIR)/bin"
 	find "$(ARTIFACTS_DIR)/numpy" -type d -name tests -prune -exec rm -rf {} +
 	find "$(ARTIFACTS_DIR)" -type d -name __pycache__ -prune -exec rm -rf {} +
-	cp solver.py explain.py handler.py hall.json "$(ARTIFACTS_DIR)/"
+	cp solver.py explain.py handler.py "$(ARTIFACTS_DIR)/"

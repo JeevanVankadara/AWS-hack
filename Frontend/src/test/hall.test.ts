@@ -27,9 +27,18 @@ describe("the hall", () => {
     expect(seatsNeeded([{ wheelchair: true }, { wheelchair: false }])).toBe(3);
   });
 
-  it("is the same hall the solver on the server uses", () => {
-    // If this fails, copy TABLES into that file: warmth and door distances decide where people sit.
-    const solverHall: unknown = JSON.parse(readFileSync("../backend-aws/lambda/solver/hall.json", "utf8"));
-    expect(solverHall).toEqual(TABLES);
+  it("has the warmth, rows and shapes of the hall stored on the server", () => {
+    // The solver and the rule checker read backend-aws/hall/hall-layout.json (stored in DynamoDB).
+    const stored = JSON.parse(readFileSync("../backend-aws/hall/hall-layout.json", "utf8")) as {
+      tables: Array<{ tableId: string; row: string; shape: string; warmth: number }>;
+    };
+    expect(TABLES.map((t) => ({ id: t.id, row: t.row, shape: t.shape === "rect" ? "rectangle" : "round", warmth: t.warmth }))).toEqual(
+      stored.tables.map((t) => ({ id: t.tableId, row: t.row, shape: t.shape, warmth: t.warmth })),
+    );
+  });
+
+  it("gives door distances as the server measures them", () => {
+    expect(getTable("T35")?.doorDistance).toBe(2.4);
+    expect(getTable("T01")?.doorDistance).toBe(22.0);
   });
 });

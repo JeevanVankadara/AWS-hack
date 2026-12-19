@@ -1,19 +1,21 @@
-"""Solver Lambda: reads one marriage, makes a seating plan and saves it as a draft.
+"""Solver Lambda: reads one marriage, makes a seating plan, has the rule checker score it and saves it as a draft.
 
 Started in the background by POST /marriages/{marriageId}/plans with {marriageId, runId, mode}.
 The PLANRUN item tells the website whether it is still running, done or failed.
 """
 
+import json
 import logging
 import os
 from datetime import datetime, timezone
+from decimal import Decimal
 
 import boto3
 from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import ClientError
 
 from explain import explain
-from solver import solve
+from solver import solve, use_hall
 
 log = logging.getLogger()
 log.setLevel(logging.INFO)
@@ -23,11 +25,14 @@ def now():
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
-def handler(event, _context=None, table=None):
+HALL_PK = "HALL#main"  # the one hall, see lambda/api/src/lib/hall.ts
+
+
+def handler(event, _context=None, table=None, check=None):
     table = table or boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
     marriage_id, run_id = event["marriageId"], event["runId"]
     try:
-        version = make_plan(table, marriage_id, event["mode"])
+        version = make_plan(table, marriage_id, event["mode"], check or check_plan)
     except Exception:
         log.exception("Seating failed for marriage %s, run %s", marriage_id, run_id)
         finish(table, marriage_id, run_id, "failed")
@@ -35,8 +40,9 @@ def handler(event, _context=None, table=None):
     finish(table, marriage_id, run_id, "done", version)
 
 
-def make_plan(table, marriage_id, mode):
+def make_plan(table, marriage_id, mode, check):
     read_at = now()  # changes made while solving count as newer than the plan
+    use_hall(read_hall(table))
     families, people, relations, plans = read_marriage(table, marriage_id)
     approved = [p for p in plans if p["status"] == "approved"]
     base = (approved or plans or [None])[-1]
@@ -48,6 +54,9 @@ def make_plan(table, marriage_id, mode):
         raise ValueError("nobody to seat")
     plan = explain(families, people, relations, seats, previous, mode)
     plan |= {"entity": "Plan", "marriageId": marriage_id, "status": "draft", "mode": mode, "createdAt": read_at}
+    report = check(marriage_id, seats)
+    if report is not None:
+        plan["check"] = report
 
     # A new draft replaces the last draft, never an approved plan.
     version = int(approved[-1]["version"]) + 1 if approved else 1
@@ -62,14 +71,49 @@ def make_plan(table, marriage_id, mode):
             version += 1  # that draft was approved while we were solving
 
 
-def read_marriage(table, marriage_id):
+def query_all(table, pk):
     items, start = [], {}
     while True:
-        page = table.query(KeyConditionExpression=Key("PK").eq(f"MARRIAGE#{marriage_id}"), ConsistentRead=True, **start)
+        page = table.query(KeyConditionExpression=Key("PK").eq(pk), ConsistentRead=True, **start)
         items += page["Items"]
         if "LastEvaluatedKey" not in page:
-            break
+            return items
         start = {"ExclusiveStartKey": page["LastEvaluatedKey"]}
+
+
+def read_hall(table):
+    """The hall layout stored in DynamoDB (npm run seed:hall), in the shape of hall-layout.json."""
+    items = query_all(table, HALL_PK)
+    meta = next((i for i in items if i.get("entity") == "HallMeta"), None)
+    tables = [i for i in items if i.get("entity") == "HallTable"]
+    if meta is None or not tables:
+        raise RuntimeError("The hall layout is not stored yet: run npm run seed:hall in lambda/api")
+    return {**meta, "tables": tables}
+
+
+def check_plan(marriage_id, seats):
+    """Runs the rule checker Lambda on the new seats. Its report is saved with the plan.
+
+    A checker problem never stops the plan from being saved: the plan then has no report.
+    """
+    name = os.environ.get("CHECK_FUNCTION")
+    if not name:
+        return None
+    try:
+        res = boto3.client("lambda").invoke(
+            FunctionName=name, Payload=json.dumps({"marriageId": marriage_id, "seats": seats}).encode()
+        )
+        body = res["Payload"].read()
+        if res.get("FunctionError"):
+            raise RuntimeError(body.decode(errors="replace"))
+        return json.loads(body, parse_float=Decimal)
+    except Exception:
+        log.exception("Rule checker failed for marriage %s", marriage_id)
+        return None
+
+
+def read_marriage(table, marriage_id):
+    items = query_all(table, f"MARRIAGE#{marriage_id}")
 
     def of(entity):
         return [i for i in items if i.get("entity") == entity]

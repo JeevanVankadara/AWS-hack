@@ -90,8 +90,8 @@ GSI1 is shared: it finds "my marriages" and the family behind a join code.
 because it can need longer than the 30 seconds API Gateway waits; it saves a draft and marks the run `done` or `failed`.
 The same data always gives the same plan. Rules and method: [`docs/cp-sat-seating.md`](../docs/cp-sat-seating.md).
 
-It uses its own copy of the hall, `lambda/solver/hall.json`, with the numbers the website shows
-(a frontend test checks they are the same). That is not `hall/hall-layout.json`, whose warmth differs for some tables.
+It reads the hall from DynamoDB (`HALL#main`), the same data as the rule checker, so run `npm run seed:hall` first.
+Every new plan is then scored by the rule checker Lambda, and the report is saved with the plan as `check`.
 
 ## The hall
 

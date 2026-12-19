@@ -20,24 +20,29 @@ from pathlib import Path
 from ortools.sat.python import cp_model
 
 CAP = 10
-NEIGHBOUR_DISTANCE = 190  # tables closer than this (hall units), with no row in between, are neighbours
-COLD_MAX = 1  # warmth 0-1 is a cold table
-DOOR_FAR_METRES = 7
+# Keep these three equal to NEIGHBOUR_DISTANCE, UNITS_PER_METRE and COLD_MAX in lambda/api/src/lib/rules.ts.
+NEIGHBOUR_DISTANCE = 130  # tables whose centres are closer than this (hall units) are neighbours
+UNITS_PER_METRE = 22.4  # hall-layout.json units per metre
+COLD_MAX = 1  # warmth 0-1 is a cold table (outer round tables and the end rectangles)
 
-# Penalties, in the order of importance of the rules.
-W_UNSEATED = 100_000
-W_SPLIT = 20_000
-W_MOVED = 5_000
-W_APART = 4_000
-W_ELDER_COLD = 2_000
-W_WHEEL_FAR = 1_500
-W_TOGETHER_FAR = 1_500
-W_TOGETHER_OTHER_TABLE = 300
-W_ELDER_WARMTH = 100
-W_WHEEL_PER_METRE = 100
-W_CLOSE_ROW = 60
-W_OTHER_ROW = 5
-W_SIDE = 3
+# Penalties. The organiser's order of importance (2026-12-20):
+#   close families in front > everyone fills the front rows > enemies apart > "together" pairs
+#   > elders warm > a shared table holds one side (bride's or groom's).
+# Each step is worth less than the smallest move the step above it would cost, so a lower rule only decides
+# between plans that are equally good for the rules above it. Wheelchairs have no door rule (they take 2 seats).
+W_UNSEATED = 100_000  # per seat unit without a seat
+W_SPLIT = 20_000  # a family on more tables than it needs
+W_MOVED = 5_000  # Adjust mode: per person moved from the previous plan
+W_CLOSE_ROW = 400  # close family: per seat unit and row away from the stage
+W_CLOSE_OFF_STAGE = 200  # close family: per seat unit at a table not straight in front of the stage
+W_FRONT_ROW = 100  # everyone: per seat unit and row away from the stage, so the front rows fill first
+W_OPEN_TABLE = 50  # per table in use, so families share tables and fill them instead of half-filling many
+W_APART = 150  # enemies at neighbouring tables (sharing a table is never allowed)
+W_TOGETHER_FAR = 100  # "together" families not even at neighbouring tables
+W_TOGETHER_OTHER_TABLE = 30  # "together" families at neighbouring tables, not the same one
+W_ELDER_COLD = 40  # elder at a cold table, times (2 - warmth)
+W_ELDER_WARMTH = 10  # elder, per warmth step below the warmest
+W_MIXED_SIDE = 5  # a table shared by bride's-side and groom's-side families
 
 SEED = 7
 ROUNDS = 450  # improvement steps
@@ -47,13 +52,55 @@ EFFORT_PER_STEP = 0.05  # deterministic time per step
 WALL_LIMIT_SECONDS = 90  # safety net below the Lambda timeout; normally never reached
 
 
-def load_hall():
-    return json.loads((Path(__file__).parent / "hall.json").read_text())
+# The hall comes from DynamoDB (HALL#main, written from backend-aws/hall/hall-layout.json), the same data
+# the rule checker (lambda/api/src/lib/rules.ts) reads. use_hall() fills these in place, so modules that
+# imported them (explain.py) see the change.
+HALL = {"width": 0}
+TABLE = {}  # tableId -> {id, row, rowIndex, shape, x, y, warmth, doorId, doorDistance, facesStage}
+TABLES = []
+NEAR = {}
 
 
-HALL = load_hall()
-TABLE = {t["id"]: t for t in HALL}
-TABLES = list(TABLE)
+def use_hall(layout):
+    """Loads a hall layout: the dict in hall-layout.json, or the same rebuilt from DynamoDB items.
+
+    Door distance and neighbours are worked out exactly as the rule checker does it.
+    """
+    rows = {r["label"]: i for i, r in enumerate(layout["rows"])}
+    doors = sorted(layout["doors"], key=lambda d: d["x"])
+    names = ["left", "centre", "right"] if len(doors) == 3 else [f"door {i + 1}" for i in range(len(doors))]
+
+    def door(t):
+        far = [math.hypot(d["x"] + d["width"] / 2 - t["x"], d["y"] - t["y"]) for d in doors]
+        i = min(range(len(doors)), key=far.__getitem__)
+        return names[i], round(far[i] / UNITS_PER_METRE, 1)
+
+    stage = layout["stage"]
+    left, right = float(stage["x"]), float(stage["x"]) + float(stage["width"])
+    HALL.clear()
+    HALL.update(width=float(layout["width"]))
+    TABLE.clear()
+    for t in sorted(layout["tables"], key=lambda t: int(t["number"])):
+        door_id, door_m = door(t)
+        TABLE[t["tableId"]] = {
+            "id": t["tableId"],
+            "row": t["row"],
+            "rowIndex": rows[t["row"]],
+            "shape": t["shape"],
+            "x": float(t["x"]),
+            "y": float(t["y"]),
+            "warmth": int(t["warmth"]),
+            "doorId": door_id,
+            "doorDistance": door_m,
+            "facesStage": left <= float(t["x"]) <= right,  # straight in front of the stage, not off to a side
+        }
+    TABLES[:] = list(TABLE)
+    NEAR.clear()
+    NEAR.update({a: {b for b in TABLES if neighbours(a, b)} for a in TABLES})
+
+
+def load_hall_file(path):
+    use_hall(json.loads(Path(path).read_text()))
 
 
 def distance(a, b):
@@ -61,11 +108,8 @@ def distance(a, b):
 
 
 def neighbours(a, b):
-    """The same or next to each other. lib/rules.ts (the rule checker) uses the same pairs."""
-    return distance(a, b) < NEIGHBOUR_DISTANCE and abs(TABLE[a]["rowIndex"] - TABLE[b]["rowIndex"]) <= 1
-
-
-NEAR = {a: {b for b in TABLES if neighbours(a, b)} for a in TABLES}
+    """The same table or next to each other: centres closer than NEIGHBOUR_DISTANCE, as in lib/rules.ts."""
+    return distance(a, b) < NEIGHBOUR_DISTANCE
 
 
 def close_enough(a, b, parts):
@@ -83,6 +127,8 @@ def solve(families, people, relations, previous=None, mode="fresh", rounds=ROUND
 
     previous (personId -> {table, seat}) is the plan to stay close to; only used when mode is "adjust".
     """
+    if not TABLE:
+        raise RuntimeError("No hall loaded: call use_hall() first")
     problem = Problem(families, people, relations, previous if mode == "adjust" else None)
     if not problem.families:
         return {}
@@ -132,20 +178,13 @@ class Problem:
     def person_cost(self, p, t):
         """How bad table t is for one person (R10-R14)."""
         f, info = self.families[p["familyId"]], TABLE[t]
-        c = 0
+        c = units(p) * info["rowIndex"] * W_FRONT_ROW
+        if f["close"]:
+            c += units(p) * (W_CLOSE_ROW * info["rowIndex"] + W_CLOSE_OFF_STAGE * (not info["facesStage"]))
         if p["elder"]:
             c += W_ELDER_WARMTH * (4 - info["warmth"])
             if info["warmth"] <= COLD_MAX:
                 c += W_ELDER_COLD * (2 - info["warmth"])
-        if p["wheelchair"]:
-            far = W_WHEEL_FAR if info["doorDistance"] > DOOR_FAR_METRES else 0
-            door = far + round(W_WHEEL_PER_METRE * info["doorDistance"])
-            c += door // 2 if p["elder"] else door  # for an elder, warmth matters more than the door
-
-        row = W_CLOSE_ROW * info["rowIndex"] if f["close"] else W_OTHER_ROW * (6 - info["rowIndex"])
-        across = round(10 * info["x"] / 1000)
-        side = {"bride": across, "groom": 10 - across}.get(f["side"], 0)
-        c += units(p) * (row + W_SIDE * side)
         return c + self.moved_cost(p, t)
 
     def moved_cost(self, p, t):
@@ -168,7 +207,12 @@ class Problem:
                 total += W_APART * near
             else:
                 total += W_TOGETHER_FAR * (not near) + W_TOGETHER_OTHER_TABLE * (not a & b)
-        return total
+        sides = {}
+        for fid, ts in tables.items():
+            for t in ts:
+                sides.setdefault(t, set()).add(self.families[fid]["side"])
+        total += W_MIXED_SIDE * sum({"bride", "groom"} <= s for s in sides.values())
+        return total + W_OPEN_TABLE * len(sides)
 
     # ---- searching
 
@@ -200,9 +244,9 @@ class Problem:
             if not parts or not seat(fid, parts):
                 waiting.append(fid)
 
-        for fid in sorted(waiting, key=lambda fid: (-self.need[fid], fid)):
+        for fid in sorted(waiting, key=lambda fid: (not self.families[fid]["close"], -self.need[fid], fid)):
             groups = self.even_groups(fid)
-            for first in sorted(TABLES, key=lambda t: (room[t], t)):
+            for first in sorted(TABLES, key=lambda t: (TABLE[t]["rowIndex"], room[t], t)):
                 tables = [first]
                 for group in groups[1:]:
                     size = sum(map(units, group))
@@ -326,6 +370,13 @@ class Problem:
         for r in self.relations:
             if r["a"] in free or r["b"] in free:
                 self.add_relation(m, cost, r, free, kept_tables, tables, y)
+        for t in tables:
+            self.add_one_side(m, cost, t, free, kept_tables, y)
+            if not any(t in ts for ts in kept_tables.values()):  # a table someone stays at is in use anyway
+                used = m.new_bool_var("")
+                for fid in free:
+                    m.add_implication(y[fid, t], used)
+                cost.append(W_OPEN_TABLE * used)
 
         m.minimize(sum(cost))
         solver = cp_model.CpSolver()
@@ -378,6 +429,24 @@ class Problem:
             extra = m.new_int_var(0, 1, "")
             m.add(extra >= sum(used) - fewest)
             cost.append(W_SPLIT * extra)
+
+    def add_one_side(self, m, cost, t, free, kept_tables, y):
+        """A table shared by bride's-side and groom's-side families costs W_MIXED_SIDE."""
+        present = []
+        for side in ("bride", "groom"):
+            if any(t in ts and self.families[fid]["side"] == side for fid, ts in kept_tables.items()):
+                present.append(1)
+                continue
+            here = [y[fid, t] for fid in sorted(free) if self.families[fid]["side"] == side]
+            if here:
+                v = m.new_bool_var("")
+                for h in here:
+                    m.add_implication(h, v)
+                present.append(v)
+        if len(present) == 2 and not all(isinstance(v, int) for v in present):
+            mixed = m.new_bool_var("")
+            m.add(mixed >= present[0] + present[1] - 1)
+            cost.append(W_MIXED_SIDE * mixed)
 
     def add_relation(self, m, cost, r, free, kept_tables, tables, y):
         """R6-R8. A family that stays put counts as a constant."""

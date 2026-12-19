@@ -39,6 +39,20 @@ export interface Plan {
   problems: Problem[];
   confidence: number;
   movedIds: string[];
+  /** The server's rule checker report, made automatically with every new plan. Organiser only. */
+  check?: PlanCheck;
+}
+
+/** What the rule checker on the server says about a plan (backend lib/rules.ts). */
+export interface PlanCheck {
+  /** 0-100. 100 = every rule held. */
+  score: number;
+  /** False when a must-follow rule is broken. */
+  valid: boolean;
+  relationScore: number;
+  checkedAt: string;
+  summary: { hardViolations: number; softViolations: number; seated: number; unseated: number };
+  violations: { rule: string; kind: "hard" | "soft"; message: string; penalty: number }[];
 }
 
 /** The latest run of the solver on the server. */

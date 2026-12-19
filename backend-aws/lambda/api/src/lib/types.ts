@@ -1,3 +1,4 @@
+import type { CheckReport } from './rules';
 import type {
   APIGatewayProxyEventV2WithJWTAuthorizer,
   APIGatewayProxyStructuredResultV2,
@@ -199,6 +200,8 @@ export interface Plan {
   /** People whose seat changed since the plan this one started from. */
   movedIds: string[];
   createdAt: string;
+  /** The rule checker's report (lib/rules.ts), made automatically when the plan was made. Organiser only. */
+  check?: CheckReport & { marriageId: string; checkedAt: string };
 }
 
 export interface PlanItem extends Plan, Keys {

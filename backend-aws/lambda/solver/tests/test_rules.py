@@ -42,11 +42,36 @@ def test_together_sits_next_to_each_other_when_one_table_is_too_small():
     assert neighbours(seats["A-00"]["table"], seats["B-00"]["table"])
 
 
-def test_elder_is_kept_warm_and_wheelchair_near_a_door():
+def test_elder_is_kept_warm_and_a_wheelchair_has_no_door_rule():
     people = [person("e", "A", elder=True), *crowd("A", 3), person("w", "B", wheelchair=True), *crowd("B", 2)]
     seats = solve([family("A"), family("B")], people, [])
     assert table(seats, "e")["warmth"] >= 3
-    assert table(seats, "w")["row"] == "G"
+    assert table(seats, "w")["row"] == "A"  # the front row, not near a door
+
+
+def test_the_front_rows_fill_first_and_families_share_tables():
+    families = [family(f"F{i}", side="bride") for i in range(6)]
+    people = [p for f in families for p in crowd(f["familyId"], 5)]  # 30 people: three full tables
+    seats = solve(families, people, [])
+    used = {s["table"] for s in seats.values()}
+    assert len(used) == 3
+    assert all(TABLE[t]["row"] == "A" for t in used)
+
+
+def test_shared_tables_keep_to_one_side():
+    families = [family("B1", side="bride"), family("B2", side="bride"), family("G1", side="groom"), family("G2", side="groom")]
+    people = [p for f in families for p in crowd(f["familyId"], 5)]
+    seats = solve(families, people, [])
+    assert seats["B1-00"]["table"] == seats["B2-00"]["table"]
+    assert seats["G1-00"]["table"] == seats["G2-00"]["table"]
+
+
+def test_enemies_are_kept_apart_but_still_in_the_front_row():
+    families = [family("A"), family("B"), family("C"), family("D")]
+    people = [p for f in families for p in crowd(f["familyId"], 5)]
+    seats = solve(families, people, [relation("A", "B", "dislike")])
+    assert not neighbours(seats["A-00"]["table"], seats["B-00"]["table"])
+    assert all(table(seats, pid)["row"] == "A" for pid in seats)
 
 
 def test_wheelchair_takes_two_seats():
@@ -56,9 +81,13 @@ def test_wheelchair_takes_two_seats():
     assert sorted(s["seat"] for s in seats.values()) == [1, 3, 5, 7, 9]
 
 
-def test_close_family_is_nearest_the_stage():
-    seats = solve([family("A", close=True), family("B")], crowd("A", 5) + crowd("B", 5), [])
-    assert table(seats, "A-00")["row"] == "A"
+def test_close_families_come_first_in_front_of_the_stage():
+    families = [family(f"F{i}") for i in range(8)] + [family("C1", close=True), family("C2", close=True)]
+    people = [p for f in families for p in crowd(f["familyId"], 9)]  # 90 people: row A cannot hold them all
+    seats = solve(families, people, [])
+    for c in ("C1", "C2"):
+        assert table(seats, f"{c}-00")["row"] == "A"
+        assert table(seats, f"{c}-00")["facesStage"]
 
 
 def test_families_not_coming_get_no_seats():
@@ -106,6 +135,7 @@ def test_explains_in_plain_words():
     plan = explain(families, people, relations, solve(families, people, relations))
     assert plan["reasons"]["A"] == [
         "Elder kept at a warm table",
+        "Seated in the front rows, filled first",
         "Kept away from the B family",
         "Seated at the same table as the C family",
     ]

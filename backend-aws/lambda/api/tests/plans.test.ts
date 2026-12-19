@@ -24,6 +24,7 @@ const plan = (version: number, status: 'draft' | 'approved') => ({
   reasons: { f1: ['Kept away from the Reddy family'] },
   problems: [{ id: 'x', kind: 'apart', text: 'Sharma and Reddy', table: 'T01', familyId: 'f1' }],
   movedIds: ['p2'],
+  check: { score: 90, valid: true, violations: [{ rule: 'R7', kind: 'soft', message: 'Sharma and Reddy dislike each other and sit at neighbouring tables' }] },
 });
 const stored = (...items: object[]) => {
   ddbMock.on(QueryCommand, { ExpressionAttributeValues: { ':pk': PK, ':prefix': 'PLAN#' } }).resolves({ Items: items as Record<string, unknown>[] });
@@ -46,6 +47,7 @@ describe('GET plans', () => {
     const body = parse(await listPlans(makeEvent({ params })));
     expect(body.plans.map((p: { version: number }) => p.version)).toEqual([2, 3]);
     expect(body.plans[1]).not.toHaveProperty('PK');
+    expect(body.plans[1].check).toMatchObject({ score: 90, valid: true });
     expect(body.run).toMatchObject({ status: 'done', version: 3 });
   });
 
@@ -57,6 +59,7 @@ describe('GET plans', () => {
     expect(body.plans).toHaveLength(1);
     expect(body.plans[0]).toMatchObject({ version: 1, seats: { p1: { table: 'T01', seat: 1 } }, reasons: {}, problems: [], movedIds: [] });
     expect(body.plans[0].seats).not.toHaveProperty('p2');
+    expect(body.plans[0]).not.toHaveProperty('check');
     expect(res.body).not.toContain('Reddy');
   });
 

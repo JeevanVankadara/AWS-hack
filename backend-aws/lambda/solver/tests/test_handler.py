@@ -1,18 +1,32 @@
+import json
+from decimal import Decimal
+
 from botocore.exceptions import ClientError
+from conftest import HALL_FILE
 
 import handler as h
 
 PK = "MARRIAGE#m1"
 
 
+def hall_items():
+    """The hall as `npm run seed:hall` stores it: one META item and one item per table, numbers as Decimal."""
+    layout = json.loads(HALL_FILE.read_text(), parse_float=Decimal, parse_int=Decimal)
+    tables = layout.pop("tables")
+    meta = {"PK": h.HALL_PK, "SK": "META", "entity": "HallMeta", **layout}
+    return [meta] + [{"PK": h.HALL_PK, "SK": f"TABLE#{t['tableId']}", "entity": "HallTable", **t} for t in tables]
+
+
 class FakeTable:
-    """Just enough of a DynamoDB table, in memory."""
+    """Just enough of a DynamoDB table, in memory. Marriage items are keyed by SK; the hall is kept apart."""
 
     def __init__(self, items):
         self.items = {i["SK"]: i for i in items}
+        self.hall = hall_items()
 
-    def query(self, **_):
-        return {"Items": list(self.items.values())}
+    def query(self, KeyConditionExpression, **_):
+        pk = KeyConditionExpression.get_expression()["values"][1]
+        return {"Items": self.hall if pk == h.HALL_PK else list(self.items.values())}
 
     def put_item(self, Item, ConditionExpression):
         old = self.items.get(Item["SK"])
@@ -41,8 +55,8 @@ def approved(version):
     return {"PK": PK, "SK": f"PLAN#{version:06d}", "entity": "Plan", "version": version, "status": "approved", "seats": {"p1": {"table": "T20", "seat": 4}}}
 
 
-def run(table, mode="adjust", run_id="r1"):
-    h.handler({"marriageId": "m1", "runId": run_id, "mode": mode}, table=table)
+def run(table, mode="adjust", run_id="r1", check=lambda marriage_id, seats: None):
+    h.handler({"marriageId": "m1", "runId": run_id, "mode": mode}, table=table, check=check)
 
 
 def test_saves_a_draft_and_finishes_the_run():
@@ -87,3 +101,37 @@ def test_an_old_run_does_not_touch_a_newer_one():
     table = wedding()
     run(table, run_id="old")
     assert table.items["PLANRUN"]["status"] == "running"
+
+
+def test_saves_the_rule_checker_report_with_the_plan():
+    table, asked = wedding(), []
+
+    def check(marriage_id, seats):
+        asked.append((marriage_id, seats))
+        return {"score": 100, "valid": True}
+
+    run(table, check=check)
+    plan = table.items["PLAN#000001"]
+    assert asked == [("m1", plan["seats"])]
+    assert plan["check"] == {"score": 100, "valid": True}
+
+
+def test_a_failing_rule_checker_does_not_stop_the_plan(monkeypatch):
+    monkeypatch.setenv("CHECK_FUNCTION", "missing")
+
+    class Broken:
+        def invoke(self, **_):
+            raise RuntimeError("no such function")
+
+    monkeypatch.setattr(h.boto3, "client", lambda _name: Broken())
+    table = wedding()
+    run(table, check=h.check_plan)
+    assert table.items["PLANRUN"]["status"] == "done"
+    assert "check" not in table.items["PLAN#000001"]
+
+
+def test_fails_when_the_hall_is_not_stored():
+    table = wedding()
+    table.hall = []
+    run(table)
+    assert table.items["PLANRUN"]["status"] == "failed"

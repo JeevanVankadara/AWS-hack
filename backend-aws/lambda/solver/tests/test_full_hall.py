@@ -49,10 +49,10 @@ def test_wedding_of_350():
     kinds = [p["kind"] for p in explain(families, people, relations, seats)["problems"]]
     count = {k: kinds.count(k) for k in set(kinds)}
     print(f"\n{took:.0f} s, problems: {count}")
-    # The old greedy solver had 13 cold elders, 31 far wheelchairs and 10 separated pairs here.
+    # The old greedy solver had 13 cold elders and 10 separated pairs here.
     assert count.get("apart", 0) == 0 and count.get("split", 0) == 0
     assert count.get("elder-cold", 0) <= 5
-    assert count.get("wheelchair-far", 0) < 31  # at least 20 cannot be avoided, whatever the plan
+    assert "wheelchair-far" not in count  # wheelchairs have no door rule
     assert count.get("together", 0) <= 5
 
     def average_row(close):

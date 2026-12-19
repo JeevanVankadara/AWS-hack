@@ -594,9 +594,14 @@ Resources:
       Runtime: python3.13
       MemorySize: 1769 # one full CPU; the solver uses one thread
       Timeout: 120
+      Environment:
+        Variables:
+          CHECK_FUNCTION: !Ref CheckPlanFunction # every new plan is scored by the rule checker
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref AppTable
+        - LambdaInvokePolicy:
+            FunctionName: !Ref CheckPlanFunction
       EventInvokeConfig:
         MaximumRetryAttempts: 0 # the organiser presses Regenerate instead
     Metadata:
@@ -704,7 +709,7 @@ Resources:
           - src/handlers/plans/delete.ts
 
   # Rule checker: scores an existing seating plan and says which rules and relations hold.
-  # No HTTP route yet: invoked directly (later by Step Functions after the solver, or by the plans API).
+  # Runs automatically: the solver calls it on every new plan and saves its report with the plan ("check").
   # Event: { marriageId, seats: { [personId]: { table: "T14", seat: 6 } } }
   CheckPlanFunction:
     Type: AWS::Serverless::Function

@@ -15,20 +15,23 @@ they use a wheelchair. The organiser can also mark pairs of families as *dislike
 family as *close* to the bride or groom. The solver puts every person who is coming at a table and a seat so
 the rules below hold, and it explains each choice ("Why this table?").
 
-### Hall data the solver uses (`lambda/solver/hall.json`, the same as `Frontend/src/lib/hall.ts`)
+### Hall data the solver uses (read from DynamoDB `HALL#main` on every run, the same data the rule checker reads)
 
 | Field | Meaning |
 |---|---|
 | `id` | `T01`…`T40` |
 | `row`, `rowIndex` | `A`…`G`, `0`…`6`. A lower `rowIndex` is nearer the stage |
-| `shape` | `round` (rows A, C, D, F, G: 6 each) or `rect` (rows B, E: 5 each) |
-| `x`, `y` | Position in hall units (1000 × 800) |
+| `shape` | `round` (rows A, C, D, F, G: 6 each) or `rectangle` (rows B, E: 5 each) |
+| `x`, `y` | Position in hall units (680 × 640, 22.4 units per metre) |
 | `warmth` | `0` (coldest, by the window walls) to `4` (warmest, the centre). Warmth `≤ 1` counts as **cold** |
-| `doorId`, `doorDistance` | Nearest door (`left`/`centre`/`right`) and the distance to it in metres |
-| `NEIGHBOUR_DISTANCE` | `190` hall units. Two tables closer than this, with no row in between, are **neighbours** (the rule checker uses the same pairs) |
+| `doorId`, `doorDistance` | Worked out by the solver: nearest door (`left`/`centre`/`right`) and the distance to it in metres, as the rule checker measures it |
+| `NEIGHBOUR_DISTANCE` | `130` hall units. Two tables whose centres are closer than this are **neighbours**. The rule checker uses the same value on the same hall |
 
-The server copy of the layout is [`backend-aws/hall/hall-layout.json`](../backend-aws/hall/hall-layout.json),
-stored once in DynamoDB as `HALL#main / META`.
+The source is [`backend-aws/hall/hall-layout.json`](../backend-aws/hall/hall-layout.json), stored once in DynamoDB
+(`HALL#main`, by `npm run seed:hall`). The website draws the hall at its own scale, but shows the same warmth and door distances.
+
+After the solver makes a plan it calls the rule checker Lambda (`CHECK_FUNCTION`) and saves its report with the plan
+as `check` (score 0-100, valid, violations). If the checker fails, the plan is still saved, without `check`.
 
 ---
 
@@ -45,16 +48,20 @@ the plan's confidence score.
 | R4 | A family of 10 seat units or fewer sits at **one** table | Hard, unless someone would otherwise have no seat |
 | R5 | A family of more than 10 units is split across **neighbouring** tables, about 60 / 40 | Hard + soft |
 | R6 | Two families marked **dislike** never share a table | Hard |
-| R7 | Two families marked **dislike** sit as **far apart** as possible (never at neighbouring tables, if avoidable) | Soft |
+| R7 | Two families marked **dislike** are not at neighbouring tables either (they need not be at opposite ends) | Soft |
 | R8 | Families marked **together** share a table if they fit, or else sit at neighbouring tables | Soft |
 | R9 | An **elder** always has at least one member of their own family at the same table | Hard |
-| R10 | Elders are kept off **cold** (window) tables. If there is no other choice, they are seated there and the confidence score drops | Soft (strong) |
-| R11 | **Wheelchair** users are seated near a door. For an elder in a wheelchair, **warmth matters more** than the door | Soft |
-| R12 | **Close** families sit nearer the stage (low `rowIndex`) | Soft |
-| R13 | Bride's side prefers the left half of the hall, groom's side the right | Soft (small) |
+| R10 | Elders are kept off **cold** (window) tables. If there is no other choice, they are seated there and the confidence score drops | Soft |
+| R11 | *(Removed 2026-12-20: wheelchair users have no door rule. They still take 2 seats.)* | — |
+| R12 | **Close** families sit nearest the stage: row A, at the tables straight in front of the stage | Soft (first) |
+| R13 | A table shared by several families holds one side: bride's side with bride's side, groom's with groom's | Soft (last) |
+| R17 | The **front rows fill first**: families share tables and fill them, and no table is left empty in front of people sitting further back | Soft (second) |
 | R14 | **Adjust** mode moves as few people as possible from the previous plan. **Fresh** mode ignores the previous plan | Soft (very strong in Adjust) |
 | R15 | Rectangle tables are never joined | Hard (for now) |
 | R16 | If more people come than there are seats, the plan still comes out and lists who could not be seated | Output |
+
+**Order of the soft rules** (organiser, 2026-12-20): close families in front (R12) > front rows filled first (R17)
+> enemies not at neighbouring tables (R7) > together (R8) > elders warm (R10) > one side per table (R13).
 
 Set aside for now: custom tags (Veg, Kids, VIP levels), joining rectangles, and over-capacity suggestions
 ("add 1 round table").
@@ -149,15 +156,19 @@ The objective adds up penalties (constants at the top of `solver.py`):
 | Seat unit without a seat | 100 000 | R16 |
 | Small family split | 20 000 | R4 |
 | Person moved (Adjust) | 5 000 | R14 |
-| Dislike at neighbouring tables | 4 000 | R7 |
-| Elder at a cold table | 2 000 × (2 − warmth) | R10 |
-| Wheelchair more than 7 m from a door, plus per metre | 1 500 + 100/m (half for an elder) | R11 |
-| Together, but not near | 1 500 | R8 |
-| Together, but not at the same table | 300 | R8 |
-| Elder, per step below the warmest | 100 | R10 |
-| Close family, per row from the stage and seat unit | 60 | R12 |
-| Other family, per row towards the stage and seat unit | 5 | R12 |
-| Wrong side of the hall | up to 30 per seat unit | R13 |
+| Close family, per row from the stage and seat unit | 400 | R12 |
+| Close family, per seat unit at a table not straight in front of the stage | 200 | R12 |
+| Everyone, per row from the stage and seat unit | 100 | R17 |
+| Dislike at neighbouring tables | 150 | R7 |
+| Together, but not near | 100 | R8 |
+| Each table in use | 50 | R17 |
+| Elder at a cold table | 40 × (2 − warmth) | R10 |
+| Together, but not at the same table | 30 | R8 |
+| Elder, per step below the warmest | 10 | R10 |
+| Table shared by the bride's and the groom's side | 5 | R13 |
+
+Each weight is smaller than the cheapest move the rule above it would need, so a lower rule only chooses between
+plans that are equally good for the rules above it.
 
 ---
 
@@ -185,7 +196,7 @@ Approve makes the draft visible to families; Undo deletes it.
 |---|---|
 | Seat unit | One chair space. A wheelchair takes 2 |
 | Cold table | `warmth ≤ 1`, next to the window walls |
-| Neighbouring tables | Table centres closer than 190 hall units, with no row in between |
+| Neighbouring tables | Table centres closer than 130 hall units |
 | Hard constraint | Must hold. CP-SAT never breaks it |
 | Soft constraint | Breaking it adds penalty to the objective |
 | Slack variable | A variable that absorbs what cannot fit, so the model is never infeasible |

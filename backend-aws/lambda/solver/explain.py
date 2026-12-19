@@ -1,8 +1,8 @@
 """Turns seats into what the organiser reads: reasons, problems, a confidence score and who moved."""
 
-from solver import CAP, COLD_MAX, DOOR_FAR_METRES, TABLE, neighbours, units
+from solver import CAP, COLD_MAX, TABLE, neighbours, units
 
-WEIGHTS = {"elder-cold": 4, "wheelchair-far": 5, "apart": 10, "together": 3, "split": 2, "unseated": 6}
+WEIGHTS = {"elder-cold": 4, "apart": 10, "together": 3, "split": 2, "unseated": 6}
 
 
 def explain(families, people, relations, seats, previous=None, mode="fresh"):
@@ -41,19 +41,10 @@ def explain(families, people, relations, seats, previous=None, mode="fresh"):
         for p, t in cold:
             problem(f"elder-{p['personId']}", "elder-cold", f"Elder at a cold table ({p['name']}, {name} family)", t["id"], fid)
 
-        for p, t in seated:
-            if not p["wheelchair"]:
-                continue
-            if t["doorDistance"] <= DOOR_FAR_METRES:
-                text = f"Near the {t['doorId']} door for wheelchair access"
-                if text not in why:
-                    why.append(text)
-            else:
-                text = f"Wheelchair user {t['doorDistance']} m from the nearest door ({p['name']}, {name} family)"
-                problem(f"wheel-{p['personId']}", "wheelchair-far", text, t["id"], fid)
-
         if f["close"] and own and TABLE[own[0]]["rowIndex"] <= 1:
             why.append("Close family, seated near the stage")
+        elif own and TABLE[own[0]]["rowIndex"] <= 1:
+            why.append("Seated in the front rows, filled first")
 
         for kind in ("dislike", "together"):
             for other in related[kind].get(fid, []):
