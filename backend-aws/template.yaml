@@ -584,7 +584,34 @@ Resources:
         EntryPoints:
           - src/handlers/hall/get.ts
 
+  # ---------- Seating ----------
+  # Rule checker: scores an existing seating plan and says which rules and relations hold.
+  # No HTTP route yet: invoked directly (later by Step Functions after the solver, or by the plans API).
+  # Event: { marriageId, seats: { [personId]: { table: "T14", seat: 6 } } }
+  CheckPlanFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${AWS::StackName}-check-plan
+      CodeUri: lambda/api/
+      Handler: check.handler
+      MemorySize: 512
+      Timeout: 30
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref AppTable
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Target: es2022
+        Minify: true
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/plans/check.ts
+
 Outputs:
+  CheckPlanFunctionName:
+    Description: Rule checker Lambda (invoke directly with { marriageId, seats })
+    Value: !Ref CheckPlanFunction
   ApiUrl:
     Description: Base URL for the frontend (VITE_API_URL)
     Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com

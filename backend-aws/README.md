@@ -97,6 +97,21 @@ AWS_PROFILE=shaadi AWS_REGION=ap-south-1 npm run seed:hall -- --table <TableName
 
 The script checks the file first (unique ids, seat numbers, seats = capacity, warmth 0-4) and stops if anything is wrong.
 
+## Rule checker (`shaadi-seating-check-plan`)
+
+Scores a seating plan that already exists and says which rules and relations hold. It never moves anyone.
+It has no HTTP route yet: invoke it directly. It will be connected after the solver later.
+
+Event: `{ "marriageId": "...", "seats": { "<personId>": { "table": "T14", "seat": 6 } } }` (the solver's `seats` output; a wheelchair user also uses the next seat).
+
+Reply: `score` (0-100), `valid` (no hard rule broken), `relationScore` (0-100), `summary`, `relations` (each pair: `held` / `partly` / `broken` / `not-seated`) and `violations` (`rule`, `kind`, `code`, `message`, `penalty`, families, people, tables).
+Rules follow [`docs/cp-sat-seating.md`](../docs/cp-sat-seating.md) §2; the code is `lambda/api/src/lib/rules.ts`.
+
+```bash
+aws lambda invoke --function-name shaadi-seating-check-plan --cli-binary-format raw-in-base64-out \
+  --payload file://event.json out.json --profile shaadi --region ap-south-1
+```
+
 ## Local checks
 
 ```bash
