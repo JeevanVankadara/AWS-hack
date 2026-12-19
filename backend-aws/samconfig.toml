@@ -13,6 +13,7 @@ capabilities = "CAPABILITY_IAM"
 resolve_s3 = true
 confirm_changeset = true
 s3_prefix = "shaadi-seating"
+parameter_overrides = "AllowedOrigins=\"http://localhost:5173,http://localhost:8080,http://localhost:3000\""
 # Add the Amplify URL here once the frontend is hosted, e.g.
 # parameter_overrides = "AllowedOrigins=\"http://localhost:5173,https://main.xxxx.amplifyapp.com\""
 
