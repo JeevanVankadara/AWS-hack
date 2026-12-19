@@ -6,8 +6,8 @@ AWS SAM stack: Cognito (organiser login) + HTTP API (JWT-protected) + Lambda (Ty
 
 | Role | How you get it | Can do |
 |---|---|---|
-| Organiser | Profile `userType: organiser` (set by an admin) | Create marriages and families, see everything |
-| Head | First person to join a family through its link | Edit that family: people, elders, wheelchairs, clashes |
+| Organiser | Profile `userType: organiser` (set by an admin) | Create marriages and families, add relations, mark close families, see everything |
+| Head | First person to join a family through its link | Edit that family: people, elders, wheelchairs |
 | Member | Anyone else who joins through the link | View the marriage (seating view comes later) |
 
 ## Routes (all need `Authorization: Bearer <Cognito access or ID token>`)
@@ -18,15 +18,16 @@ AWS SAM stack: Cognito (organiser login) + HTTP API (JWT-protected) + Lambda (Ty
 | GET | `/marriages` | Anyone | — | `200 { marriages: [...] }` (each with `role`, soonest first) |
 | GET | `/marriages/{marriageId}` | In the marriage | — | `200 { marriage, myFamily }` (`myFamily` is the caller's own family; `null` for the organiser) |
 | POST | `/marriages/{marriageId}/families` | Organiser | `{ name, side? }` | `201 { family }` (includes `joinCode`) |
-| GET | `/marriages/{marriageId}/families` | Organiser | — | `200 { families: [...], summary }` with head, people, clashes. Filters: `?rsvp=yes\|no`, `?joined=true\|false` |
+| GET | `/marriages/{marriageId}/families` | Organiser | — | `200 { families: [...], summary }` with head, people and `close`. Filters: `?rsvp=yes\|no`, `?joined=true\|false` |
 | GET | `/marriages/{marriageId}/families/{familyId}` | Head or organiser | — | `200 { family }` |
-| PUT | `/marriages/{marriageId}/families/{familyId}` | Head or organiser | any of `{ name, side, rsvp }` | `200 { family }` |
+| PUT | `/marriages/{marriageId}/families/{familyId}` | Head or organiser | any of `{ name, side, rsvp }`; organiser also `close` | `200 { family }` |
 | POST | `/join/{code}` | Anyone | `{ name }` | `201` (`200` if already joined) `{ marriageId, family, role }` |
 | POST | `/marriages/{marriageId}/families/{familyId}/people` | Head or organiser | `{ name, elder?, wheelchair? }` | `201 { person }` |
 | PUT | `/marriages/{marriageId}/families/{familyId}/people/{personId}` | Head or organiser | any of `{ name, elder, wheelchair }` | `200 { person }` |
 | DELETE | `/marriages/{marriageId}/families/{familyId}/people/{personId}` | Head or organiser | — | `204` (not for people with an account) |
-| POST | `/marriages/{marriageId}/families/{familyId}/clashes` | Head or organiser | `{ otherFamilyId }` | `201 { clash }` |
-| DELETE | `/marriages/{marriageId}/families/{familyId}/clashes/{otherFamilyId}` | Head or organiser | — | `204` |
+| GET | `/marriages/{marriageId}/relations` | Organiser | — | `200 { relations: [...] }` with both family names. Filters: `?type=dislike\|together`, `?familyId=<id>` |
+| PUT | `/marriages/{marriageId}/relations/{familyId}/{otherFamilyId}` | Organiser | `{ type: "dislike" \| "together", note? }` | `201` new, `200` replaced: `{ relation }` |
+| DELETE | `/marriages/{marriageId}/relations/{familyId}/{otherFamilyId}` | Organiser | — | `204` |
 | GET | `/hall` | Anyone | — | `200 { hall }`: stage, windows, doors, rows and 40 tables with their seats (`404` until the hall is stored) |
 
 Each `marriage` has `marriageId, title, brideName, groomName, date, status, role, createdAt, updatedAt`.
@@ -46,7 +47,17 @@ A family's `rsvp` is `"yes"` (coming) or `"no"`. New families start at `"yes"`; 
 `joined` is `true` once someone has joined through the family's link (the head).
 `GET .../families?joined=true&rsvp=yes` lists families that have joined and are coming; `summary` counts them and their people.
 
-A clash is one-way and private: only the family that asked for it (and the organiser) can see it.
+A relation joins two families and is entered and seen only by the organiser; family heads never see it.
+
+| `type` | What the solver does |
+|---|---|
+| `dislike` | Never at the same table, and as far apart as possible |
+| `together` | Same table if possible, otherwise tables next to each other |
+
+A pair has at most one relation: the order of the two ids in the path does not matter, and a second `PUT` replaces the type.
+`note` is an optional private reminder (up to 200 characters); leaving it out of a `PUT` removes it.
+
+`close: true` marks a close family of the bride or groom, seated nearer the stage. It starts as `false`, only the organiser can change it, and only the organiser sees it.
 
 Errors: `{ error: { code, message, details? } }` — `details` maps field → problem (for form errors).
 `401` not signed in, `403` wrong role, `404` not found (also when you are not in the marriage), `409` conflict.
@@ -59,7 +70,7 @@ Errors: `{ error: { code, message, details? } }` — `details` maps field → pr
 | Membership | `MARRIAGE#<id>` | `MEMBER#<userId>` | `USER#<userId>` / `MARRIAGE#<id>` |
 | Family | `MARRIAGE#<id>` | `FAMILY#<familyId>` | `JOIN#<code>` / `FAMILY` |
 | Person (a seat) | `MARRIAGE#<id>` | `PERSON#<familyId>#<personId>` | |
-| Clash | `MARRIAGE#<id>` | `CLASH#<fromFamilyId>#<toFamilyId>` | |
+| Relation | `MARRIAGE#<id>` | `REL#<familyA>#<familyB>` (ids sorted, so one item per pair) | |
 | Profile | `USER#<userId>` | `PROFILE` | |
 | Hall | `HALL#main` | `META` | |
 | Hall table | `HALL#main` | `TABLE#<tableId>` | |

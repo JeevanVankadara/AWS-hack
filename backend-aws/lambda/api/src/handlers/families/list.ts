@@ -3,7 +3,7 @@ import { getUserId } from '../../lib/auth';
 import { keys, queryAll } from '../../lib/db';
 import { RSVPS, toFamilyDetail } from '../../lib/families';
 import { badRequest, json, pathParam, withErrors } from '../../lib/response';
-import type { AuthedEvent, ClashItem, FamilyItem, FamilyRsvp, PersonItem, TableItem } from '../../lib/types';
+import type { AuthedEvent, FamilyItem, FamilyRsvp, PersonItem, TableItem } from '../../lib/types';
 
 /** Reads the optional ?rsvp=yes|no and ?joined=true|false filters. */
 function readFilters(query: Record<string, string | undefined> | undefined): {
@@ -27,7 +27,8 @@ function readFilters(query: Record<string, string | undefined> | undefined): {
 }
 
 /**
- * GET /marriages/{marriageId}/families — organiser sees families with their head, people and clashes.
+ * GET /marriages/{marriageId}/families — organiser sees families with their head, people and close flag.
+ * Relations (dislike / together) come from GET /marriages/{marriageId}/relations.
  * Optional filters: ?rsvp=yes|no and ?joined=true|false
  *   e.g. ?joined=true&rsvp=yes → families where someone has joined and who are coming.
  * One query reads the whole marriage, because everything shares its partition key.
@@ -44,11 +45,10 @@ export const handler = withErrors(async (event: AuthedEvent) => {
   });
   const families = items.filter((i): i is FamilyItem => i.entity === 'Family');
   const people = items.filter((i): i is PersonItem => i.entity === 'Person');
-  const clashes = items.filter((i): i is ClashItem => i.entity === 'Clash');
 
   const result = families
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-    .map((f) => toFamilyDetail(f, people, clashes))
+    .map((f) => toFamilyDetail(f, people, true))
     .filter((f) => (filters.rsvp === undefined || f.rsvp === filters.rsvp))
     .filter((f) => (filters.joined === undefined || f.joined === filters.joined));
 

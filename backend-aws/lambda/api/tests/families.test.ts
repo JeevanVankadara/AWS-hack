@@ -15,7 +15,6 @@ import { handler as getMarriage } from '../src/handlers/marriages/get';
 import { handler as createPerson } from '../src/handlers/people/create';
 import { handler as updatePerson } from '../src/handlers/people/update';
 import { handler as deletePerson } from '../src/handlers/people/delete';
-import { handler as createClash } from '../src/handlers/clashes/create';
 import { makeEvent, parse } from './helpers';
 
 const ddbMock = mockClient(DynamoDBDocumentClient);
@@ -130,16 +129,16 @@ describe('families', () => {
     expect(families[0].side).toBeNull();
   });
 
-  it('organiser sees every family with its head, people and clashes from one query', async () => {
+  it('organiser sees every family with its head, people and close flag from one query', async () => {
     asOrganiser();
     ddbMock.on(QueryCommand).resolves({
       Items: [
         { PK, SK: 'META', entity: 'Marriage' },
         family('f2'),
-        family('f1', 'u-ravi'),
+        { ...family('f1', 'u-ravi'), close: true },
         { PK, SK: 'PERSON#f1#p2', entity: 'Person', familyId: 'f1', personId: 'p2', name: 'Dadi', elder: true, wheelchair: true, createdAt: '2' },
         { PK, SK: 'PERSON#f1#p1', entity: 'Person', familyId: 'f1', personId: 'p1', name: 'Ravi', elder: false, wheelchair: false, userId: 'u-ravi', createdAt: '1' },
-        { PK, SK: 'CLASH#f1#f2', entity: 'Clash', fromFamilyId: 'f1', toFamilyId: 'f2' },
+        { PK, SK: 'REL#f1#f2', entity: 'Relation', familyA: 'f1', familyB: 'f2', type: 'dislike' },
       ],
     });
 
@@ -150,14 +149,15 @@ describe('families', () => {
     expect(families[0]).toMatchObject({
       joinCode: 'code-f1',
       head: { personId: 'p1', name: 'Ravi' },
-      clashesWith: ['f2'],
+      close: true,
     });
     expect(families[0].people).toEqual([
       expect.objectContaining({ personId: 'p1', hasAccount: true }),
       expect.objectContaining({ personId: 'p2', elder: true, wheelchair: true, hasAccount: false }),
     ]);
     expect(families[0].people[0]).not.toHaveProperty('userId');
-    expect(families[1]).toMatchObject({ head: null, people: [], clashesWith: [] });
+    expect(families[1]).toMatchObject({ head: null, people: [], close: false });
+    expect(families[0]).not.toHaveProperty('clashesWith');
   });
 });
 
@@ -324,30 +324,41 @@ describe('people', () => {
   });
 });
 
-describe('clashes', () => {
-  beforeEach(() => {
+describe('close flag', () => {
+  const edit = (body: unknown) => updateFamily(makeEvent({ body, params: p() }));
+
+  it('organiser marks a close family and sees the flag', async () => {
+    asOrganiser();
+    ddbMock.on(GetCommand, familyKey('f1')).resolves({ Item: family('f1') });
+    ddbMock.on(UpdateCommand).resolves({ Attributes: { ...family('f1'), close: true } });
+    const res = await edit({ close: true });
+    expect(res.statusCode).toBe(200);
+    expect(parse(res).family.close).toBe(true);
+    expect(ddbMock.commandCalls(UpdateCommand)[0]!.args[0].input.ExpressionAttributeValues![':close']).toBe(true);
+  });
+
+  it('a head cannot set it', async () => {
     asGuestOf('f1');
     ddbMock.on(GetCommand, familyKey('f1')).resolves({ Item: family('f1', 'user-123') });
+    const res = await edit({ close: true });
+    expect(res.statusCode).toBe(403);
+    expect(ddbMock.commandCalls(UpdateCommand)).toHaveLength(0);
   });
 
-  it('head records a clash with another family', async () => {
-    ddbMock.on(GetCommand, familyKey('f2')).resolves({ Item: family('f2') });
-    ddbMock.on(PutCommand).resolves({});
-    const res = await createClash(makeEvent({ body: { otherFamilyId: 'f2' }, params: p() }));
-    expect(res.statusCode).toBe(201);
-    expect(ddbMock.commandCalls(PutCommand)[0]!.args[0].input.Item).toMatchObject({
-      SK: 'CLASH#f1#f2', fromFamilyId: 'f1', toFamilyId: 'f2',
-    });
+  it('a head never sees it', async () => {
+    asGuestOf('f1');
+    ddbMock.on(GetCommand, familyKey('f1')).resolves({ Item: family('f1', 'user-123') });
+    ddbMock.on(UpdateCommand).resolves({ Attributes: { ...family('f1', 'user-123'), close: true, side: 'bride' } });
+    const res = await edit({ side: 'bride' });
+    expect(res.statusCode).toBe(200);
+    expect(parse(res).family).not.toHaveProperty('close');
   });
 
-  it('cannot clash with itself', async () => {
-    const res = await createClash(makeEvent({ body: { otherFamilyId: 'f1' }, params: p() }));
+  it('must be true or false', async () => {
+    asOrganiser();
+    ddbMock.on(GetCommand, familyKey('f1')).resolves({ Item: family('f1') });
+    const res = await edit({ close: 'yes' });
     expect(res.statusCode).toBe(400);
-  });
-
-  it('the other family must exist', async () => {
-    const res = await createClash(makeEvent({ body: { otherFamilyId: 'ghost' }, params: p() }));
-    expect(res.statusCode).toBe(404);
-    expect(ddbMock.commandCalls(PutCommand)).toHaveLength(0);
+    expect(parse(res).error.details).toEqual({ close: 'Must be true or false' });
   });
 });

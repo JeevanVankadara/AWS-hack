@@ -1,6 +1,6 @@
 import { keys } from './db';
 import { FieldErrors, readBool, readText, type Body } from './validate';
-import type { ClashItem, Family, FamilyItem, FamilyRsvp, FamilySide, Person, PersonInput, PersonItem } from './types';
+import type { Family, FamilyItem, FamilyRsvp, FamilySide, Person, PersonInput, PersonItem } from './types';
 
 const SIDES: readonly FamilySide[] = ['bride', 'groom'];
 
@@ -33,7 +33,8 @@ export function joinCodeOf(item: FamilyItem): string {
   return item.GSI1PK.slice(keys.joinPrefix.length);
 }
 
-export function toFamily(item: FamilyItem): Family {
+/** forOrganiser adds the organiser-only fields (close), which family heads must not see. */
+export function toFamily(item: FamilyItem, forOrganiser = false): Family {
   return {
     familyId: item.familyId,
     name: item.name,
@@ -41,6 +42,7 @@ export function toFamily(item: FamilyItem): Family {
     rsvp: item.rsvp ?? 'yes',
     joined: Boolean(item.headUserId),
     joinCode: joinCodeOf(item),
+    ...(forOrganiser && { close: item.close ?? false }),
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,
   };
@@ -62,21 +64,18 @@ export interface FamilyDetail extends Family {
   /** The person who joined first, or null if nobody has joined yet. */
   head: { personId: string; name: string } | null;
   people: Person[];
-  /** Families this family asked to be kept apart from. */
-  clashesWith: string[];
 }
 
-/** Puts a family together with its people and the clashes it asked for. */
-export function toFamilyDetail(family: FamilyItem, people: PersonItem[], clashes: ClashItem[]): FamilyDetail {
+/** Puts a family together with its people. */
+export function toFamilyDetail(family: FamilyItem, people: PersonItem[], forOrganiser = false): FamilyDetail {
   const own = people
     .filter((p) => p.familyId === family.familyId)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const headPerson = family.headUserId ? own.find((p) => p.userId === family.headUserId) : undefined;
   return {
-    ...toFamily(family),
+    ...toFamily(family, forOrganiser),
     head: headPerson ? { personId: headPerson.personId, name: headPerson.name } : null,
     people: own.map(toPerson),
-    clashesWith: clashes.filter((c) => c.fromFamilyId === family.familyId).map((c) => c.toFamilyId),
   };
 }
 

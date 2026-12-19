@@ -389,21 +389,22 @@ Resources:
         EntryPoints:
           - src/handlers/people/delete.ts
 
-  CreateClashFunction:
+  # Relations (dislike / together) between two families. Organiser only.
+  ListRelationsFunction:
     Type: AWS::Serverless::Function
     Properties:
       CodeUri: lambda/api/
-      Handler: create.handler
+      Handler: list.handler
       Policies:
-        - DynamoDBCrudPolicy:
+        - DynamoDBReadPolicy:
             TableName: !Ref AppTable
       Events:
-        Api:
+        List:
           Type: HttpApi
           Properties:
             ApiId: !Ref HttpApi
-            Path: /marriages/{marriageId}/families/{familyId}/clashes
-            Method: POST
+            Path: /marriages/{marriageId}/relations
+            Method: GET
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
@@ -411,9 +412,33 @@ Resources:
         Minify: true
         Sourcemap: true
         EntryPoints:
-          - src/handlers/clashes/create.ts
+          - src/handlers/relations/list.ts
 
-  DeleteClashFunction:
+  PutRelationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/api/
+      Handler: put.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AppTable
+      Events:
+        Put:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /marriages/{marriageId}/relations/{familyId}/{otherFamilyId}
+            Method: PUT
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Target: es2022
+        Minify: true
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/relations/put.ts
+
+  DeleteRelationFunction:
     Type: AWS::Serverless::Function
     Properties:
       CodeUri: lambda/api/
@@ -422,11 +447,11 @@ Resources:
         - DynamoDBCrudPolicy:
             TableName: !Ref AppTable
       Events:
-        Api:
+        Delete:
           Type: HttpApi
           Properties:
             ApiId: !Ref HttpApi
-            Path: /marriages/{marriageId}/families/{familyId}/clashes/{otherFamilyId}
+            Path: /marriages/{marriageId}/relations/{familyId}/{otherFamilyId}
             Method: DELETE
     Metadata:
       BuildMethod: esbuild
@@ -435,7 +460,7 @@ Resources:
         Minify: true
         Sourcemap: true
         EntryPoints:
-          - src/handlers/clashes/delete.ts
+          - src/handlers/relations/delete.ts
 
   GetHallFunction:
     Type: AWS::Serverless::Function

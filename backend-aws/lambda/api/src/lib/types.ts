@@ -88,6 +88,8 @@ export interface FamilyItem extends Keys {
   rsvp?: FamilyRsvp;
   /** Set once, by the first person who joins. */
   headUserId?: string;
+  /** Organiser only: a close family of the bride or groom, seated nearer the stage. Missing = no. */
+  close?: boolean;
   GSI1PK: string;
   GSI1SK: 'FAMILY';
   createdAt: string;
@@ -102,6 +104,8 @@ export interface Family {
   /** True once at least one person has joined through the link (the head). */
   joined: boolean;
   joinCode: string;
+  /** Organiser only (never sent to heads): a close family, seated nearer the stage. */
+  close?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -139,15 +143,33 @@ export interface PersonInput {
   wheelchair?: boolean;
 }
 
-// ---------- Clash: PK = MARRIAGE#<id>, SK = CLASH#<fromFamilyId>#<toFamilyId> ----------
-// "from" asked to be kept apart from "to". Only "from" and the organiser can see it.
+// ---------- Relation: PK = MARRIAGE#<id>, SK = REL#<familyA>#<familyB> ----------
+// Entered only by the organiser and seen only by them. familyA < familyB, so a pair has at most one relation.
 
-export interface ClashItem extends Keys {
-  entity: 'Clash';
+/** "dislike": never at the same table, and as far apart as possible. "together": same table if possible, else next to each other. */
+export type RelationType = 'dislike' | 'together';
+
+export interface RelationItem extends Keys {
+  entity: 'Relation';
   marriageId: string;
-  fromFamilyId: string;
-  toFamilyId: string;
+  /** The smaller of the two family ids. */
+  familyA: string;
+  /** The larger of the two family ids. */
+  familyB: string;
+  type: RelationType;
+  /** Private note for the organiser, such as "property dispute". */
+  note?: string;
   createdAt: string;
+  updatedAt: string;
+}
+
+export interface Relation {
+  type: RelationType;
+  familyA: { familyId: string; name: string };
+  familyB: { familyId: string; name: string };
+  note: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 // ---------- Profile: PK = USER#<userId>, SK = PROFILE ----------
@@ -161,4 +183,4 @@ export interface ProfileItem extends Keys {
   updatedAt: string;
 }
 
-export type TableItem = MarriageItem | MemberItem | FamilyItem | PersonItem | ClashItem | ProfileItem;
+export type TableItem = MarriageItem | MemberItem | FamilyItem | PersonItem | RelationItem | ProfileItem;

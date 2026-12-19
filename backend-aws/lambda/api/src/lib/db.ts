@@ -29,7 +29,7 @@ export const GSI1 = 'GSI1';
  *   Member     MARRIAGE#<id>  MEMBER#<userId>                 GSI1: USER#<userId> / MARRIAGE#<id>
  *   Family     MARRIAGE#<id>  FAMILY#<familyId>               GSI1: JOIN#<code>   / FAMILY
  *   Person     MARRIAGE#<id>  PERSON#<familyId>#<personId>
- *   Clash      MARRIAGE#<id>  CLASH#<fromFamilyId>#<toFamilyId>
+ *   Relation   MARRIAGE#<id>  REL#<familyA>#<familyB>          familyA < familyB (one item per pair)
  *   Profile    USER#<userId>  PROFILE
  */
 export const keys = {
@@ -41,8 +41,10 @@ export const keys = {
   familySk: (familyId: string) => `FAMILY#${familyId}`,
   personSk: (familyId: string, personId: string) => `PERSON#${familyId}#${personId}`,
   personPrefix: (familyId: string) => `PERSON#${familyId}#`,
-  clashSk: (fromFamilyId: string, toFamilyId: string) => `CLASH#${fromFamilyId}#${toFamilyId}`,
-  clashPrefix: (fromFamilyId: string) => `CLASH#${fromFamilyId}#`,
+  /** Pass the ids already sorted (see relationPair). */
+  relationSk: (familyA: string, familyB: string) => `REL#${familyA}#${familyB}`,
+  relationPrefix: 'REL#',
+  familyPrefix: 'FAMILY#',
   /** GSI1 sort key on membership items. */
   marriageGsiSk: (marriageId: string) => `MARRIAGE#${marriageId}`,
   marriagePrefix: 'MARRIAGE#',

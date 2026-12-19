@@ -3,32 +3,37 @@ import { requireFamilyEditor } from '../../lib/access';
 import { getUserId } from '../../lib/auth';
 import { ddb, keys, tableName } from '../../lib/db';
 import { readRsvp, readSide, toFamily } from '../../lib/families';
-import { badRequest, json, parseJsonBody, pathParam, withErrors } from '../../lib/response';
+import { badRequest, forbidden, json, parseJsonBody, pathParam, withErrors } from '../../lib/response';
 import type { AuthedEvent, FamilyItem } from '../../lib/types';
-import { FieldErrors, readText } from '../../lib/validate';
+import { FieldErrors, readBool, readText } from '../../lib/validate';
 
 /**
  * PUT /marriages/{marriageId}/families/{familyId} — the head or organiser edits the family.
- * Body: any of { name, side, rsvp }. side is "bride", "groom" or null (null clears it); rsvp is "yes" or "no".
+ * Body: any of { name, side, rsvp, close }. side is "bride", "groom" or null (null clears it); rsvp is "yes" or "no".
+ * close (true/false) marks a close family of the bride or groom; only the organiser may send it.
  */
 export const handler = withErrors(async (event: AuthedEvent) => {
   const userId = getUserId(event);
   const marriageId = pathParam(event, 'marriageId');
   const familyId = pathParam(event, 'familyId');
-  await requireFamilyEditor(marriageId, familyId, userId);
+  const { member } = await requireFamilyEditor(marriageId, familyId, userId);
+  const isOrganiser = member.role === 'organiser';
 
   const body = parseJsonBody(event);
   const errors = new FieldErrors();
   const name = readText(body, 'name', { max: 80 }, errors);
   const side = readSide(body, errors);
   const rsvp = readRsvp(body, errors);
+  const close = readBool(body, 'close', errors);
   errors.throwIfAny('Invalid family details');
+  if (close !== undefined && !isOrganiser) throw forbidden('Only the organiser can mark a close family');
 
   const changes: Record<string, unknown> = {};
   if (name !== null) changes.name = name;
   if (side !== undefined) changes.side = side;
   if (rsvp !== undefined) changes.rsvp = rsvp;
-  if (Object.keys(changes).length === 0) throw badRequest('Send at least one of name, side, rsvp');
+  if (close !== undefined) changes.close = close;
+  if (Object.keys(changes).length === 0) throw badRequest('Send at least one of name, side, rsvp, close');
   changes.updatedAt = new Date().toISOString();
 
   // "name" is a DynamoDB reserved word, so every field goes through a #placeholder.
@@ -45,5 +50,5 @@ export const handler = withErrors(async (event: AuthedEvent) => {
     }),
   );
 
-  return json(200, { family: toFamily(res.Attributes as FamilyItem) });
+  return json(200, { family: toFamily(res.Attributes as FamilyItem, isOrganiser) });
 });
