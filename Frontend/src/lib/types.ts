@@ -39,6 +39,29 @@ export interface Plan {
   problems: Problem[];
   confidence: number;
   movedIds: string[];
+  /** The server's rule checker report, made automatically with every new plan. Organiser only. */
+  check?: PlanCheck;
+}
+
+/** What the rule checker on the server says about a plan (backend lib/rules.ts). */
+export interface PlanCheck {
+  /** 0-100. 100 = every rule held. */
+  score: number;
+  /** False when a must-follow rule is broken. */
+  valid: boolean;
+  relationScore: number;
+  checkedAt: string;
+  summary: { hardViolations: number; softViolations: number; seated: number; unseated: number };
+  violations: { rule: string; kind: "hard" | "soft"; message: string; penalty: number }[];
+}
+
+/** The latest run of the solver on the server. */
+export interface PlanRun {
+  runId: string;
+  status: "running" | "done" | "failed";
+  mode: "adjust" | "fresh";
+  startedAt: string;
+  version: number | null;
 }
 
 export interface Marriage {
@@ -51,8 +74,12 @@ export interface Marriage {
   role: Role;
   /** The family the signed-in user belongs to; null for the organiser. */
   myFamily: { familyId: string; name: string } | null;
-  /** Seating plans are kept in this browser until the solver runs on the server. */
+  /** The latest approved plan and, for the organiser, the draft after it. Empty until the marriage is loaded. */
   plans: Plan[];
+  /** Organiser only: whether the server is making a plan. */
+  planRun: PlanRun | null;
+  /** The organiser locked the seating: heads cannot add or remove people, change RSVP or elder/wheelchair. */
+  seatingLocked: boolean;
   createdAt: string;
 }
 

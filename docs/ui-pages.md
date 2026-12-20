@@ -285,7 +285,10 @@ Base URL: API Gateway (`/myFamily` API). All routes except `/join` lookups need 
 | Add / replace relation | `PUT /marriages/{id}/relations/{familyId}/{otherFamilyId}` | `{ type: "dislike" \| "together", note? }` |
 | Remove relation | `DELETE /marriages/{id}/relations/{familyId}/{otherFamilyId}` | |
 | Floor plan | `GET /hall` | Tables T01–T40 with positions, seats, warmth |
-| Regenerate / approve / undo / my seat | *not built yet* | Seating solver (Step Functions + Python Lambda) comes later |
+| Seating plan / my seat | `GET /marriages/{id}/plans` | Organiser: approved plan, draft and solver `run`. Families: approved plan with only their own seats |
+| Regenerate | `POST /marriages/{id}/plans` | `{ mode: "adjust" \| "fresh" }`. Works in the background: ask `GET` until `run.status` is not `running` |
+| Approve | `POST /marriages/{id}/plans/{version}/approve` | `{ createdAt }` of the draft on screen |
+| Undo | `DELETE /marriages/{id}/plans/{version}` | Drafts only |
 
 **Shapes returned:**
 - Family: `familyId, name, side, rsvp, joined, joinCode, close? , createdAt, updatedAt`

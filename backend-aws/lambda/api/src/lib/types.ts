@@ -1,3 +1,4 @@
+import type { CheckReport } from './rules';
 import type {
   APIGatewayProxyEventV2WithJWTAuthorizer,
   APIGatewayProxyStructuredResultV2,
@@ -32,6 +33,11 @@ interface MarriageFields {
   groomName: string;
   /** Wedding date, YYYY-MM-DD. */
   date: string;
+  /**
+   * Set by the organiser once the seating is final. While true, family heads cannot change how many
+   * people come (add or remove people, change RSVP) or their elder/wheelchair needs. Missing = unlocked.
+   */
+  seatingLocked?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -39,6 +45,7 @@ interface MarriageFields {
 /** A marriage as returned by the API. */
 export interface Marriage extends MarriageFields {
   status: MarriageStatus;
+  seatingLocked: boolean;
 }
 
 /** Body accepted by POST /marriages. */
@@ -172,6 +179,61 @@ export interface Relation {
   updatedAt: string;
 }
 
+// ---------- Seating plan: PK = MARRIAGE#<id>, SK = PLAN#<version> ----------
+// Written by the solver Lambda (lambda/solver). At most one draft exists: the newest version.
+
+export type PlanMode = 'adjust' | 'fresh';
+
+export interface PlanProblem {
+  id: string;
+  kind: 'elder-cold' | 'wheelchair-far' | 'apart' | 'together' | 'split' | 'unseated';
+  text: string;
+  table: string | null;
+  familyId: string;
+}
+
+export interface Plan {
+  version: number;
+  status: 'draft' | 'approved';
+  mode: PlanMode;
+  /** personId -> seat. A wheelchair user also takes the next seat number. */
+  seats: Record<string, { table: string; seat: number }>;
+  /** familyId -> why the family sits there. Organiser only: it names other families. */
+  reasons: Record<string, string[]>;
+  /** Organiser only. */
+  problems: PlanProblem[];
+  confidence: number;
+  /** People whose seat changed since the plan this one started from. */
+  movedIds: string[];
+  createdAt: string;
+  /** The rule checker's report (lib/rules.ts), made automatically when the plan was made. Organiser only. */
+  check?: CheckReport & { marriageId: string; checkedAt: string };
+}
+
+export interface PlanItem extends Plan, Keys {
+  entity: 'Plan';
+  marriageId: string;
+}
+
+// ---------- Solver run: PK = MARRIAGE#<id>, SK = PLANRUN (only the latest) ----------
+
+export type PlanRunStatus = 'running' | 'done' | 'failed';
+
+export interface PlanRun {
+  runId: string;
+  status: PlanRunStatus;
+  mode: PlanMode;
+  startedAt: string;
+  /** The plan it made, once done. */
+  version: number | null;
+}
+
+export interface PlanRunItem extends Omit<PlanRun, 'version'>, Keys {
+  entity: 'PlanRun';
+  marriageId: string;
+  version?: number | null;
+}
+
 // ---------- Profile: PK = USER#<userId>, SK = PROFILE ----------
 
 export interface ProfileItem extends Keys {
@@ -183,4 +245,4 @@ export interface ProfileItem extends Keys {
   updatedAt: string;
 }
 
-export type TableItem = MarriageItem | MemberItem | FamilyItem | PersonItem | RelationItem | ProfileItem;
+export type TableItem = MarriageItem | MemberItem | FamilyItem | PersonItem | RelationItem | PlanItem | PlanRunItem | ProfileItem;

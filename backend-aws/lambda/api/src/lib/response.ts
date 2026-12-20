@@ -24,6 +24,10 @@ export const notFound = (message: string) => new HttpError(404, 'NOT_FOUND', mes
 
 export const conflict = (message: string) => new HttpError(409, 'CONFLICT', message);
 
+/** The organiser has locked the seating, so a family cannot change its headcount. */
+export const seatingLocked = () =>
+  new HttpError(409, 'SEATING_LOCKED', 'The organiser has locked the seating. Ask them to make this change.');
+
 /** Reply with no body, e.g. after a delete. */
 export const noContent = (): ApiResult => ({ statusCode: 204 });
 

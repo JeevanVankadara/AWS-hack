@@ -12,6 +12,7 @@ import { handler as createFamily } from '../src/handlers/families/create';
 import { handler as listFamilies } from '../src/handlers/families/list';
 import { handler as updateFamily } from '../src/handlers/families/update';
 import { handler as getMarriage } from '../src/handlers/marriages/get';
+import { handler as lockSeating } from '../src/handlers/marriages/lock';
 import { handler as createPerson } from '../src/handlers/people/create';
 import { handler as updatePerson } from '../src/handlers/people/update';
 import { handler as deletePerson } from '../src/handlers/people/delete';
@@ -294,6 +295,7 @@ describe('people', () => {
   });
 
   it('head edits only the fields sent', async () => {
+    ddbMock.on(GetCommand, { Key: { PK, SK: 'PERSON#f1#p1' } }).resolves({ Item: { personId: 'p1', elder: true, wheelchair: false } });
     ddbMock.on(UpdateCommand).resolves({ Attributes: { personId: 'p1', name: 'Dadi', elder: true, wheelchair: true } });
     const res = await updatePerson(makeEvent({ body: { wheelchair: true }, params: p({ personId: 'p1' }) }));
     expect(res.statusCode).toBe(200);
@@ -360,5 +362,86 @@ describe('close flag', () => {
     const res = await edit({ close: 'yes' });
     expect(res.statusCode).toBe(400);
     expect(parse(res).error.details).toEqual({ close: 'Must be true or false' });
+  });
+});
+
+describe('seating lock', () => {
+  const META = { Key: { PK, SK: 'META' } };
+  const marriage = { PK, SK: 'META', entity: 'Marriage', marriageId: 'm1', title: 'T', brideName: 'B', groomName: 'G', date: '2099-01-01', createdAt: '', updatedAt: '' };
+  const locked = () => ddbMock.on(GetCommand, META).resolves({ Item: { ...marriage, seatingLocked: true } });
+  const asHead = () => {
+    asGuestOf('f1');
+    ddbMock.on(GetCommand, familyKey('f1')).resolves({ Item: { ...family('f1', 'user-123'), rsvp: 'yes' } });
+  };
+  const isLockedError = (res: { statusCode?: number; body?: string }) => {
+    expect(res.statusCode).toBe(409);
+    expect(parse(res).error.code).toBe('SEATING_LOCKED');
+  };
+
+  it('organiser locks the seating', async () => {
+    asOrganiser();
+    ddbMock.on(UpdateCommand).resolves({ Attributes: { ...marriage, seatingLocked: true } });
+    const res = await lockSeating(makeEvent({ body: { locked: true }, params: { marriageId: 'm1' } }));
+    expect(res.statusCode).toBe(200);
+    expect(parse(res).marriage).toMatchObject({ seatingLocked: true, role: 'organiser' });
+    const input = ddbMock.commandCalls(UpdateCommand)[0]!.args[0].input;
+    expect(input.Key).toEqual({ PK, SK: 'META' });
+    expect(input.ExpressionAttributeValues![':locked']).toBe(true);
+  });
+
+  it('a head cannot lock or unlock it', async () => {
+    asHead();
+    const res = await lockSeating(makeEvent({ body: { locked: false }, params: { marriageId: 'm1' } }));
+    expect(res.statusCode).toBe(403);
+    expect(ddbMock.commandCalls(UpdateCommand)).toHaveLength(0);
+  });
+
+  it('locked must be true or false', async () => {
+    asOrganiser();
+    const res = await lockSeating(makeEvent({ body: {}, params: { marriageId: 'm1' } }));
+    expect(res.statusCode).toBe(400);
+    expect(parse(res).error.details).toEqual({ locked: 'Required' });
+  });
+
+  it('the marriage says whether it is locked', async () => {
+    asOrganiser();
+    locked();
+    expect(parse(await getMarriage(makeEvent({ params: { marriageId: 'm1' } }))).marriage.seatingLocked).toBe(true);
+  });
+
+  it('while locked a head cannot add or remove people', async () => {
+    asHead();
+    locked();
+    isLockedError(await createPerson(makeEvent({ body: { name: 'Chacha' }, params: p() })));
+    isLockedError(await deletePerson(makeEvent({ params: p({ personId: 'p2' }) })));
+    expect(ddbMock.commandCalls(PutCommand)).toHaveLength(0);
+    expect(ddbMock.commandCalls(DeleteCommand)).toHaveLength(0);
+  });
+
+  it('while locked a head cannot change RSVP, but may resend the same one', async () => {
+    asHead();
+    locked();
+    isLockedError(await updateFamily(makeEvent({ body: { rsvp: 'no' }, params: p() })));
+    ddbMock.on(UpdateCommand).resolves({ Attributes: { ...family('f1', 'user-123'), rsvp: 'yes', name: 'Sharma' } });
+    expect((await updateFamily(makeEvent({ body: { name: 'Sharma', rsvp: 'yes' }, params: p() }))).statusCode).toBe(200);
+  });
+
+  it('while locked a head can fix a name but not change elder or wheelchair', async () => {
+    asHead();
+    locked();
+    ddbMock.on(GetCommand, { Key: { PK, SK: 'PERSON#f1#p1' } }).resolves({ Item: { personId: 'p1', elder: false, wheelchair: false } });
+    ddbMock.on(UpdateCommand).resolves({ Attributes: { personId: 'p1', name: 'Dadi ji', elder: false, wheelchair: false } });
+    const edit = (body: unknown) => updatePerson(makeEvent({ body, params: p({ personId: 'p1' }) }));
+    expect((await edit({ name: 'Dadi ji' })).statusCode).toBe(200);
+    expect((await edit({ name: 'Dadi ji', elder: false, wheelchair: false })).statusCode).toBe(200);
+    isLockedError(await edit({ elder: true }));
+  });
+
+  it('the organiser can still change people while locked', async () => {
+    asOrganiser();
+    locked();
+    ddbMock.on(GetCommand, familyKey('f1')).resolves({ Item: family('f1', 'someone') });
+    ddbMock.on(PutCommand).resolves({});
+    expect((await createPerson(makeEvent({ body: { name: 'Late guest' }, params: p() }))).statusCode).toBe(201);
   });
 });

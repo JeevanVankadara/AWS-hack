@@ -22,7 +22,7 @@ export interface CheckInput {
   seats: Record<string, SeatRef>;
 }
 
-export type RuleId = 'R1' | 'R2' | 'R4' | 'R5' | 'R6' | 'R7' | 'R8' | 'R9' | 'R10' | 'R11' | 'R12' | 'R13' | 'R16' | 'SEAT';
+export type RuleId = 'R1' | 'R2' | 'R4' | 'R5' | 'R6' | 'R7' | 'R8' | 'R9' | 'R10' | 'R12' | 'R13' | 'R16' | 'R17' | 'SEAT';
 
 export interface Violation {
   rule: RuleId;
@@ -71,29 +71,31 @@ export interface CheckReport {
   violations: Violation[];
 }
 
-/** Tables whose centres are closer than this (hall units) are neighbours. Same idea as NEIGHBOUR_DISTANCE in the frontend, scaled to hall-layout.json. */
+/** Tables whose centres are closer than this (hall units) are neighbours. The solver (lambda/solver/solver.py) uses the same value on the same stored hall. */
 export const NEIGHBOUR_DISTANCE = 130;
 /** Hall units per metre in hall-layout.json (the hall is about 25 m wide). */
 export const UNITS_PER_METRE = 22.4;
-/** A wheelchair table further than this from a door counts as far. */
-export const DOOR_FAR_METRES = 7;
 /** warmth <= this is a cold (window) table. */
 export const COLD_MAX = 1;
 /** Close families should sit in rows with rowIndex <= this (A, B, C). */
 export const CLOSE_MAX_ROW = 2;
 
-/** Points taken off per problem. Hard rules cost the most. */
+/**
+ * Points taken off per problem. Hard rules cost the most; the soft ones follow the organiser's order:
+ * close families in front > front rows filled first > enemies apart > together > elders warm > one side per table.
+ * Wheelchairs have no door rule.
+ */
 export const PENALTY = {
   hard: 25,
-  apart: 10,
   unseated: 6,
-  wheelchairFar: 5,
-  elderCold: 4,
+  closeFar: 8,
+  emptyFront: 5,
+  apart: 4,
   togetherBroken: 3,
   togetherPartly: 1,
+  elderCold: 2,
   splitRatio: 2,
-  closeFar: 2,
-  wrongSide: 1,
+  mixedSide: 1,
 } as const;
 
 const unitsOf = (p: { wheelchair: boolean }) => (p.wheelchair ? 2 : 1);
@@ -117,10 +119,6 @@ export function checkPlan(input: CheckInput): CheckReport {
     });
 
   const dist = (a: HallTable, b: HallTable) => Math.hypot(a.x - b.x, a.y - b.y);
-  const doorMetres = (t: HallTable) => {
-    const d = Math.min(...hall.doors.map((door) => Math.hypot(door.x + door.width / 2 - t.x, door.y - t.y)));
-    return Math.round((d / UNITS_PER_METRE) * 10) / 10;
-  };
   const familyName = (id: string) => famById.get(id)?.name ?? '(unknown family)';
 
   // ---------- Place everyone, checking the seats themselves ----------
@@ -177,7 +175,7 @@ export function checkPlan(input: CheckInput): CheckReport {
     if (units > cap) add({ rule: 'R2', kind: 'hard', code: 'over-capacity', message: `${tableId} has ${units} seat units but only ${cap} seats`, tables: [tableId] });
   }
 
-  // ---------- Per family: R16, R4, R5, R9, R10, R11, R12, R13 ----------
+  // ---------- Per family: R16, R4, R5, R9, R10, R12 ----------
   const comingPeople = input.people.filter((p) => coming(p.familyId));
   const comingFamilies = input.families.filter((f) => coming(f.familyId));
   const peopleByFam = new Map<string, typeof input.people>();
@@ -227,12 +225,6 @@ export function checkPlan(input: CheckInput): CheckReport {
           add({ rule: 'R10', kind: 'soft', code: 'elder-cold', message: `${p.name} (elder) is at ${table.tableId}, a cold table by the windows`, penalty: PENALTY.elderCold, familyIds: [familyId], personIds: [p.personId], tables: [table.tableId] });
         }
       }
-      if (p.wheelchair) {
-        const m = doorMetres(table);
-        if (m > DOOR_FAR_METRES) {
-          add({ rule: 'R11', kind: 'soft', code: 'wheelchair-far', message: `${p.name} uses a wheelchair and is at ${table.tableId}, ${m} m from the nearest door`, penalty: PENALTY.wheelchairFar, familyIds: [familyId], personIds: [p.personId], tables: [table.tableId] });
-        }
-      }
     }
 
     const fam = famById.get(familyId);
@@ -240,11 +232,31 @@ export function checkPlan(input: CheckInput): CheckReport {
       const far = used.filter((t) => (rowIndex.get(tableById.get(t)!.row) ?? 0) > CLOSE_MAX_ROW);
       if (far.length > 0) add({ rule: 'R12', kind: 'soft', code: 'close-far', message: `${name} is a close family but sits at ${far.join(', ')}, far from the stage`, penalty: PENALTY.closeFar, familyIds: [familyId], tables: far });
     }
-    if (fam?.side) {
-      const mid = hall.width / 2;
-      const wrong = used.filter((t) => (fam.side === 'bride' ? tableById.get(t)!.x > mid : tableById.get(t)!.x < mid));
-      if (wrong.length > 0) add({ rule: 'R13', kind: 'soft', code: 'wrong-side', message: `${name} is on the ${fam.side}'s side but sits at ${wrong.join(', ')} on the ${fam.side === 'bride' ? 'right' : 'left'}`, penalty: PENALTY.wrongSide, familyIds: [familyId], tables: wrong });
+  }
+
+  // ---------- R13: a shared table holds families of one side ----------
+  const sidesAt = new Map<string, Map<string, string[]>>();
+  for (const [familyId, ft] of famTables) {
+    const side = famById.get(familyId)?.side;
+    if (side !== 'bride' && side !== 'groom') continue;
+    for (const t of ft.keys()) {
+      const at = sidesAt.get(t) ?? new Map<string, string[]>();
+      at.set(side, [...(at.get(side) ?? []), familyId]);
+      sidesAt.set(t, at);
     }
+  }
+  for (const [t, at] of sidesAt) {
+    if (at.size < 2) continue;
+    const ids = [...at.values()].flat();
+    add({ rule: 'R13', kind: 'soft', code: 'mixed-side', message: `${t} mixes the bride's side (${(at.get('bride') ?? []).map(familyName).join(', ')}) and the groom's side (${(at.get('groom') ?? []).map(familyName).join(', ')})`, penalty: PENALTY.mixedSide, familyIds: ids, tables: [t] });
+  }
+
+  // ---------- R17: the front rows fill first ----------
+  const rowOf = (t: HallTable) => rowIndex.get(t.row) ?? 0;
+  const lastRow = Math.max(-1, ...[...tableUnits.keys()].map((t) => rowOf(tableById.get(t)!)));
+  const emptyFront = hall.tables.filter((t) => rowOf(t) < lastRow && !tableUnits.has(t.tableId)).map((t) => t.tableId);
+  if (emptyFront.length > 0) {
+    add({ rule: 'R17', kind: 'soft', code: 'empty-front', message: `${emptyFront.length === 1 ? 'Table' : 'Tables'} ${emptyFront.join(', ')} ${emptyFront.length === 1 ? 'is' : 'are'} empty while people sit further back`, penalty: PENALTY.emptyFront * emptyFront.length, tables: emptyFront });
   }
 
   // ---------- Relations: R6, R7, R8 ----------

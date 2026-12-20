@@ -30,6 +30,8 @@ export const GSI1 = 'GSI1';
  *   Family     MARRIAGE#<id>  FAMILY#<familyId>               GSI1: JOIN#<code>   / FAMILY
  *   Person     MARRIAGE#<id>  PERSON#<familyId>#<personId>
  *   Relation   MARRIAGE#<id>  REL#<familyA>#<familyB>          familyA < familyB (one item per pair)
+ *   Plan       MARRIAGE#<id>  PLAN#<version, 6 digits>         a seating plan, draft or approved
+ *   Plan run   MARRIAGE#<id>  PLANRUN                          the latest run of the solver
  *   Profile    USER#<userId>  PROFILE
  */
 export const keys = {
@@ -45,6 +47,10 @@ export const keys = {
   relationSk: (familyA: string, familyB: string) => `REL#${familyA}#${familyB}`,
   relationPrefix: 'REL#',
   familyPrefix: 'FAMILY#',
+  /** Padded so that plans sort by version. */
+  planSk: (version: number) => `PLAN#${String(version).padStart(6, '0')}`,
+  planPrefix: 'PLAN#',
+  planRunSk: 'PLANRUN',
   /** GSI1 sort key on membership items. */
   marriageGsiSk: (marriageId: string) => `MARRIAGE#${marriageId}`,
   marriagePrefix: 'MARRIAGE#',

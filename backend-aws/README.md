@@ -8,7 +8,7 @@ AWS SAM stack: Cognito (organiser login) + HTTP API (JWT-protected) + Lambda (Ty
 |---|---|---|
 | Organiser | Profile `userType: organiser` (set by an admin) | Create marriages and families, add relations, mark close families, see everything |
 | Head | First person to join a family through its link | Edit that family: people, elders, wheelchairs |
-| Member | Anyone else who joins through the link | View the marriage (seating view comes later) |
+| Member | Anyone else who joins through the link | View the marriage and their family's seats in the approved plan |
 
 ## Routes (all need `Authorization: Bearer <Cognito access or ID token>`)
 
@@ -28,6 +28,10 @@ AWS SAM stack: Cognito (organiser login) + HTTP API (JWT-protected) + Lambda (Ty
 | GET | `/marriages/{marriageId}/relations` | Organiser | — | `200 { relations: [...] }` with both family names. Filters: `?type=dislike\|together`, `?familyId=<id>` |
 | PUT | `/marriages/{marriageId}/relations/{familyId}/{otherFamilyId}` | Organiser | `{ type: "dislike" \| "together", note? }` | `201` new, `200` replaced: `{ relation }` |
 | DELETE | `/marriages/{marriageId}/relations/{familyId}/{otherFamilyId}` | Organiser | — | `204` |
+| GET | `/marriages/{marriageId}/plans` | In the marriage | — | `200 { plans, run }`: the latest approved plan and the draft after it. Families get only the approved plan with their own seats, without reasons or problems; `run` is for the organiser |
+| POST | `/marriages/{marriageId}/plans` | Organiser | `{ mode: "adjust" \| "fresh" }` | `202 { run }`: the solver works in the background (`409` while one is running) |
+| POST | `/marriages/{marriageId}/plans/{version}/approve` | Organiser | `{ createdAt }` of the draft | `200 { plan }` (`409` if that draft has been replaced) |
+| DELETE | `/marriages/{marriageId}/plans/{version}` | Organiser | — | `204` (`409` for an approved plan) |
 | GET | `/hall` | Anyone | — | `200 { hall }`: stage, windows, doors, rows and 40 tables with their seats (`404` until the hall is stored) |
 
 Each `marriage` has `marriageId, title, brideName, groomName, date, status, role, createdAt, updatedAt`.
@@ -71,12 +75,23 @@ Errors: `{ error: { code, message, details? } }` — `details` maps field → pr
 | Family | `MARRIAGE#<id>` | `FAMILY#<familyId>` | `JOIN#<code>` / `FAMILY` |
 | Person (a seat) | `MARRIAGE#<id>` | `PERSON#<familyId>#<personId>` | |
 | Relation | `MARRIAGE#<id>` | `REL#<familyA>#<familyB>` (ids sorted, so one item per pair) | |
+| Seating plan | `MARRIAGE#<id>` | `PLAN#<version>` (6 digits) | |
+| Solver run (latest) | `MARRIAGE#<id>` | `PLANRUN` | |
 | Profile | `USER#<userId>` | `PROFILE` | |
 | Hall | `HALL#main` | `META` | |
 | Hall table | `HALL#main` | `TABLE#<tableId>` | |
 
 Everything for one marriage shares one partition key, so one query reads the whole marriage.
 GSI1 is shared: it finds "my marriages" and the family behind a join code.
+
+## The seating solver
+
+`lambda/solver` is a Python Lambda using Google OR-Tools CP-SAT. `POST .../plans` starts it in the background,
+because it can need longer than the 30 seconds API Gateway waits; it saves a draft and marks the run `done` or `failed`.
+The same data always gives the same plan. Rules and method: [`docs/cp-sat-seating.md`](../docs/cp-sat-seating.md).
+
+It reads the hall from DynamoDB (`HALL#main`), the same data as the rule checker, so run `npm run seed:hall` first.
+Every new plan is then scored by the rule checker Lambda, and the report is saved with the plan as `check`.
 
 ## The hall
 
@@ -118,6 +133,10 @@ aws lambda invoke --function-name shaadi-seating-check-plan --cli-binary-format 
 cd lambda/api
 npm install
 npm run check        # tsc + vitest
+
+cd ../solver         # the seating solver
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt boto3 pytest
+.venv/bin/python -m pytest
 ```
 
 ## Deploy (needs AWS SAM CLI: `brew install aws-sam-cli`)

@@ -87,6 +87,8 @@ export interface ApiMarriage {
   groomName: string;
   date: string;
   status: string;
+  /** Once true, family heads cannot change who is coming; only the organiser can. */
+  seatingLocked: boolean;
   createdAt: string;
   updatedAt: string;
   role: "organiser" | "head" | "member";

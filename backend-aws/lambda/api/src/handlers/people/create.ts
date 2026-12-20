@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { PutCommand } from '@aws-sdk/lib-dynamodb';
-import { requireFamilyEditor } from '../../lib/access';
+import { requireFamilyEditor, requireSeatingOpen } from '../../lib/access';
 import { getUserId } from '../../lib/auth';
 import { ddb, keys, tableName } from '../../lib/db';
 import { toPerson, validatePersonInput } from '../../lib/families';
@@ -9,13 +9,14 @@ import type { AuthedEvent, PersonItem } from '../../lib/types';
 
 /**
  * POST /marriages/{marriageId}/families/{familyId}/people — the head adds someone without an account.
- * Body: { name, elder?, wheelchair? }.
+ * Body: { name, elder?, wheelchair? }. Refused for the head while the seating is locked.
  */
 export const handler = withErrors(async (event: AuthedEvent) => {
   const userId = getUserId(event);
   const marriageId = pathParam(event, 'marriageId');
   const familyId = pathParam(event, 'familyId');
-  await requireFamilyEditor(marriageId, familyId, userId);
+  const { member } = await requireFamilyEditor(marriageId, familyId, userId);
+  await requireSeatingOpen(marriageId, member);
   const input = validatePersonInput(parseJsonBody(event), false);
 
   const personId = randomUUID();

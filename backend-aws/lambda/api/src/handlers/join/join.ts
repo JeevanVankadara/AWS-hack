@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { PutCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
-import { getMember } from '../../lib/access';
+import { getMember, isSeatingLocked } from '../../lib/access';
 import { getUserId } from '../../lib/auth';
 import { ddb, GSI1, isConditionFailure, keys, tableName } from '../../lib/db';
 import { conflict, json, notFound, parseJsonBody, pathParam, withErrors } from '../../lib/response';
@@ -17,6 +17,8 @@ function checkExisting(member: MemberItem, family: FamilyItem): void {
  * POST /join/{code} — a signed-in user joins the family behind the link.
  * Body: { name }. The first person to join becomes the family's head.
  * Calling it again for the same family is safe and changes nothing.
+ * While the seating is locked the user still joins (to see the family's seats), but no seat is added
+ * for them: the reply says seatAdded: false.
  */
 export const handler = withErrors(async (event: AuthedEvent) => {
   const userId = getUserId(event);
@@ -41,7 +43,8 @@ export const handler = withErrors(async (event: AuthedEvent) => {
   const pk = keys.marriagePk(marriageId);
   const now = new Date().toISOString();
 
-  const existing = await getMember(marriageId, userId);
+  const [existing, locked] = await Promise.all([getMember(marriageId, userId), isSeatingLocked(marriageId)]);
+  let seatAdded = false;
   if (existing) {
     checkExisting(existing, family);
   } else {
@@ -72,15 +75,14 @@ export const handler = withErrors(async (event: AuthedEvent) => {
       createdAt: now,
       updatedAt: now,
     };
+    const memberPut = { Put: { TableName: tableName(), Item: member, ConditionExpression: 'attribute_not_exists(PK)' } };
     try {
       await ddb.send(
         new TransactWriteCommand({
-          TransactItems: [
-            { Put: { TableName: tableName(), Item: member, ConditionExpression: 'attribute_not_exists(PK)' } },
-            { Put: { TableName: tableName(), Item: person } },
-          ],
+          TransactItems: locked ? [memberPut] : [memberPut, { Put: { TableName: tableName(), Item: person } }],
         }),
       );
+      seatAdded = !locked;
     } catch (err) {
       // Two joins at the same moment: the other one won. Treat it like "already joined".
       if (!isConditionFailure(err)) throw err;
@@ -123,5 +125,6 @@ export const handler = withErrors(async (event: AuthedEvent) => {
     marriageId,
     family: { familyId, name: family.name },
     role: isHead ? 'head' : 'member',
+    seatAdded,
   });
 });

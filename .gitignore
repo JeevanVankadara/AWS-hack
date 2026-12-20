@@ -1,4 +1,9 @@
 frontend/node_modules
 backend-aws/lambda/api/node_modules
 backend-aws/.aws-sam
+video
+docs
 .DS_Store
+.venv
+__pycache__
+.pytest_cache

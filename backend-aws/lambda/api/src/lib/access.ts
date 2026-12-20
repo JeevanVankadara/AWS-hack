@@ -1,6 +1,6 @@
 import { getItem, keys } from './db';
-import { forbidden, notFound } from './response';
-import type { FamilyItem, MarriageRole, MemberItem, ProfileItem } from './types';
+import { forbidden, notFound, seatingLocked } from './response';
+import type { FamilyItem, MarriageItem, MarriageRole, MemberItem, ProfileItem } from './types';
 
 /**
  * Who may do what. Every check reads the table, never the request body,
@@ -55,4 +55,19 @@ export async function requireFamilyEditor(
     throw forbidden('Only the head of this family or the organiser can do this');
   }
   return { member, family };
+}
+
+/** True once the organiser has locked the seating of this marriage. */
+export async function isSeatingLocked(marriageId: string): Promise<boolean> {
+  const marriage = await getItem<MarriageItem>({ PK: keys.marriagePk(marriageId), SK: keys.metaSk });
+  return Boolean(marriage?.seatingLocked);
+}
+
+/**
+ * A change to who is coming (people added or removed, RSVP, elder/wheelchair needs) is refused while
+ * the seating is locked. The organiser is never held back: they can still make late changes themselves.
+ */
+export async function requireSeatingOpen(marriageId: string, member: MemberItem): Promise<void> {
+  if (member.role === 'organiser') return;
+  if (await isSeatingLocked(marriageId)) throw seatingLocked();
 }

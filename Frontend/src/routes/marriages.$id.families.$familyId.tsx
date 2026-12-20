@@ -1,5 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { ArrowLeft, Info, Pencil, Plus, Trash2, UserRoundCheck } from "lucide-react";
+import { ArrowLeft, Info, Lock, Pencil, Plus, Trash2, UserRoundCheck } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -46,10 +46,13 @@ function FamilyPage() {
   const people = familyPeople(app, family.familyId);
   const head = people.find((p) => p.personId === family.headPersonId) ?? null;
   const canEdit = role === "organiser" || role === "head";
+  // While the organiser has locked the seating, a head may only fix names.
+  const headcountLocked = marriage.seatingLocked && role !== "organiser";
+  const canChangeHeadcount = canEdit && !headcountLocked;
   const plan = role === "organiser" ? latestPlan(marriage) : approvedPlan(marriage);
   const relations = app.relations.filter((r) => r.a === family.familyId || r.b === family.familyId);
 
-  if (role === "head" && !familyDetailsSaved(app, family)) {
+  if (role === "head" && !headcountLocked && !familyDetailsSaved(app, family)) {
     return <FamilyWizard family={family} people={people} headPersonId={head?.personId ?? null} />;
   }
 
@@ -77,7 +80,7 @@ function FamilyPage() {
           {family.rsvp === "yes" ? <Pill tone="success">Coming</Pill> : family.rsvp === "no" ? <Pill tone="danger">Not coming</Pill> : <Pill>No answer yet</Pill>}
         </div>
 
-        {canEdit && family.joined ? (
+        {canChangeHeadcount && family.joined ? (
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-4 text-sm">
             <span className="mr-1 text-muted-foreground">Will the family attend?</span>
             <Button size="sm" variant={family.rsvp === "yes" ? "default" : "outline"} aria-pressed={family.rsvp === "yes"} onClick={() => void updateFamily(family.familyId, { rsvp: "yes" }).then((r) => (r.ok ? toast.success("RSVP saved") : toast.error(r.errors["form"] ?? "Could not save")))}>
@@ -100,7 +103,12 @@ function FamilyPage() {
         ) : null}
       </section>
 
-      {role === "head" ? (
+      {role === "head" && headcountLocked ? (
+        <p className="flex items-start gap-2 rounded-md bg-secondary px-4 py-3 text-sm text-secondary-foreground">
+          <Lock className="mt-0.5 size-4 shrink-0" />
+          The organiser has locked the seating, so people can no longer be added or removed. You can still correct a name. For any other change, contact the organiser.
+        </p>
+      ) : role === "head" ? (
         <p className="flex items-start gap-2 rounded-md bg-secondary px-4 py-3 text-sm text-secondary-foreground">
           <Info className="mt-0.5 size-4 shrink-0" />
           {family.rsvp === "no"
@@ -161,7 +169,7 @@ function FamilyPage() {
           <h3 id="members-heading" className="heading text-2xl">
             Members <span className="text-muted-foreground">({people.length})</span>
           </h3>
-          {canEdit && family.joined ? (
+          {canChangeHeadcount && family.joined ? (
             <Button onClick={() => setDialog({ person: null })}>
               <Plus /> Add member
             </Button>
@@ -196,7 +204,7 @@ function FamilyPage() {
                       <Button variant="ghost" size="sm" onClick={() => setDialog({ person: p })} aria-label={`Edit ${p.name}`}>
                         <Pencil /> <span className="hidden sm:inline">Edit</span>
                       </Button>
-                      {isHead ? null : (
+                      {isHead || headcountLocked ? null : (
                         <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setRemoving(p)} aria-label={`Remove ${p.name}`}>
                           <Trash2 /> <span className="hidden sm:inline">Remove</span>
                         </Button>
@@ -211,7 +219,7 @@ function FamilyPage() {
       </section>
 
       {dialog ? (
-        <PersonDialog key={dialog.person?.personId ?? "new"} familyId={family.familyId} person={dialog.person} open onOpenChange={(o) => !o && setDialog(null)} />
+        <PersonDialog key={dialog.person?.personId ?? "new"} familyId={family.familyId} person={dialog.person} needsLocked={headcountLocked} open onOpenChange={(o) => !o && setDialog(null)} />
       ) : null}
       <ConfirmDialog
         open={removing !== null}

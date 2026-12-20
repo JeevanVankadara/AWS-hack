@@ -21,6 +21,7 @@ beforeEach(() => {
   ddbMock.reset();
   process.env.TABLE_NAME = 'test-table';
   ddbMock.on(QueryCommand).resolves({ Items: [family] });
+  ddbMock.on(GetCommand).resolves({});
   ddbMock.on(GetCommand, memberKey).resolves({});
   ddbMock.on(TransactWriteCommand).resolves({});
   ddbMock.on(PutCommand).resolves({});
@@ -32,7 +33,7 @@ describe('POST /join/{code}', () => {
     const res = await join();
 
     expect(res.statusCode).toBe(201);
-    expect(parse(res)).toEqual({ marriageId: 'm1', family: { familyId: 'f1', name: 'Sharma' }, role: 'head' });
+    expect(parse(res)).toEqual({ marriageId: 'm1', family: { familyId: 'f1', name: 'Sharma' }, role: 'head', seatAdded: true });
 
     expect(ddbMock.commandCalls(QueryCommand)[0]!.args[0].input).toMatchObject({
       IndexName: 'GSI1',
@@ -98,5 +99,15 @@ describe('POST /join/{code}', () => {
     expect(res.statusCode).toBe(400);
     expect(parse(res).error.details).toEqual({ name: 'Required' });
     expect(ddbMock.commandCalls(QueryCommand)).toHaveLength(0);
+  });
+
+  it('while the seating is locked, joins without adding a seat', async () => {
+    ddbMock.on(GetCommand, { Key: { PK: 'MARRIAGE#m1', SK: 'META' } }).resolves({ Item: { seatingLocked: true } });
+    ddbMock.on(UpdateCommand).resolves({ Attributes: { ...family, headUserId: 'first-person' } });
+    const res = await join();
+    expect(res.statusCode).toBe(201);
+    expect(parse(res)).toMatchObject({ role: 'member', seatAdded: false });
+    const items = ddbMock.commandCalls(TransactWriteCommand)[0]!.args[0].input.TransactItems!;
+    expect(items.map((i) => i.Put!.Item!.entity)).toEqual(['Member']);
   });
 });

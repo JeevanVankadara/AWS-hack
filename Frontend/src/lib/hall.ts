@@ -39,6 +39,20 @@ const ROWS: Array<{ row: string; count: number; shape: TableShape }> = [
   { row: "G", count: 6, shape: "round" },
 ];
 
+/**
+ * Warmth and door of every table, T01-T40, from the hall stored on the server (backend-aws/hall/hall-layout.json,
+ * DynamoDB HALL#main). The solver and the rule checker use these, so the map shows the same values.
+ * This map is drawn at its own scale; only these numbers have to match (see src/test/hall.test.ts).
+ */
+const STORED_WARMTH = [
+  0, 2, 4, 4, 2, 0, 1, 3, 4, 3, 1, 0, 2, 4, 4, 2, 0, 0, 2, 4, 4, 2, 0, 1, 3, 4, 3, 1, 0, 2, 4, 4, 2, 0, 0, 2, 4, 4, 2, 0,
+];
+/** Metres to the nearest door, worked out as the server does it (22.4 layout units per metre). */
+const STORED_DOOR_METRES = [
+  22.0, 22.3, 22.1, 22.1, 22.3, 22.0, 18.9, 19.3, 18.8, 19.3, 18.9, 15.7, 16.1, 15.8, 15.8, 16.1, 15.7, 12.2, 12.7, 12.3,
+  12.3, 12.7, 12.2, 9.2, 9.9, 9.0, 9.9, 9.2, 5.9, 6.9, 6.2, 6.2, 6.9, 5.9, 2.4, 4.3, 3.1, 3.1, 4.3, 2.4,
+];
+
 function buildTables(): HallTable[] {
   const out: HallTable[] = [];
   let n = 1;
@@ -48,8 +62,6 @@ function buildTables(): HallTable[] {
     for (let col = 0; col < r.count; col++) {
       const x = left + (span * col) / (r.count - 1);
       const y = 160 + rowIndex * 90;
-      const d = Math.min(x, HALL.width - x) / HALL.width;
-      const warmth = Math.max(0, Math.min(4, Math.round(((d - 0.11) / 0.39) * 4)));
       let doorId: DoorId = "centre";
       let best = Infinity;
       for (const door of HALL.doors) {
@@ -67,9 +79,9 @@ function buildTables(): HallTable[] {
         shape: r.shape,
         x,
         y,
-        warmth,
+        warmth: STORED_WARMTH[n - 1] ?? 0,
         doorId,
-        doorDistance: Math.round((best / HALL.unitsPerMetre) * 10) / 10,
+        doorDistance: STORED_DOOR_METRES[n - 1] ?? 0,
       });
       n++;
     }
@@ -78,19 +90,17 @@ function buildTables(): HallTable[] {
 }
 
 export const TABLES: HallTable[] = buildTables();
+/** A wheelchair needs extra room, so it takes two seat spaces. */
+export function seatsNeeded(people: Array<{ wheelchair: boolean }>): number {
+  return people.reduce((n, p) => n + (p.wheelchair ? 2 : 1), 0);
+}
+
 export const TOTAL_SEATS = TABLES.length * HALL.seatsPerTable;
 
 const BY_ID = new Map(TABLES.map((t) => [t.id, t]));
 export function getTable(id: string): HallTable | undefined {
   return BY_ID.get(id);
 }
-
-export function tableDistance(a: HallTable, b: HallTable): number {
-  return Math.hypot(a.x - b.x, a.y - b.y);
-}
-
-/** Tables closer than this (hall units) count as neighbours. */
-export const NEIGHBOUR_DISTANCE = 190;
 
 export function seatCode(table: string, seat: number): string {
   return `${table}-S${String(seat).padStart(2, "0")}`;

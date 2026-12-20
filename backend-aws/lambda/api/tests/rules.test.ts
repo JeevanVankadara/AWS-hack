@@ -35,7 +35,7 @@ describe('checkPlan', () => {
       families: [fam('A', { side: 'bride' }), fam('B', { side: 'bride' })],
       people: [...a, ...b],
       relations: [{ familyA: 'A', familyB: 'B', type: 'together' }],
-      seats: { ...sit(a, 'T14'), ...sit(b, 'T14', 5) },
+      seats: { ...sit(a, 'T03'), ...sit(b, 'T03', 5) },
     });
     expect(r.violations).toEqual([]);
     expect(r).toMatchObject({ score: 100, valid: true, relationScore: 100 });
@@ -55,19 +55,19 @@ describe('checkPlan', () => {
         { familyA: 'A', familyB: 'B', type: 'dislike' },
         { familyA: 'A', familyB: 'C', type: 'dislike' },
       ],
-      seats: { ...sit(a, 'T14'), ...sit(b, 'T14', 4), ...sit(c, 'T15') },
+      seats: { ...sit(a, 'T03'), ...sit(b, 'T03', 4), ...sit(c, 'T04') },
     });
     expect(r.valid).toBe(false);
     expect(r.violations.map((v) => v.code)).toEqual(['dislike-same-table', 'dislike-neighbours']);
     expect(r.relations.map((x) => x.status)).toEqual(['broken', 'partly']);
     expect(r.relationScore).toBe(25);
-    expect(r.score).toBe(100 - 25 - 10);
+    expect(r.score).toBe(100 - 25 - 4);
   });
 
   it('holds a dislike when the families are far apart', () => {
     const a = people('A', 2);
     const b = people('B', 2);
-    const r = checkPlan({ hall, families: [fam('A'), fam('B')], people: [...a, ...b], relations: [{ familyA: 'A', familyB: 'B', type: 'dislike' }], seats: { ...sit(a, 'T14'), ...sit(b, 'T40') } });
+    const r = checkPlan({ hall, families: [fam('A'), fam('B')], people: [...a, ...b], relations: [{ familyA: 'A', familyB: 'B', type: 'dislike' }], seats: { ...sit(a, 'T03'), ...sit(b, 'T06') } });
     expect(r.relations[0]!.status).toBe('held');
     expect(r.score).toBe(100);
   });
@@ -75,9 +75,9 @@ describe('checkPlan', () => {
   it('marks together families as partly held at neighbouring tables and broken when far', () => {
     const a = people('A', 2);
     const b = people('B', 2);
-    const near = checkPlan({ hall, families: [fam('A'), fam('B')], people: [...a, ...b], relations: [{ familyA: 'A', familyB: 'B', type: 'together' }], seats: { ...sit(a, 'T14'), ...sit(b, 'T20') } });
+    const near = checkPlan({ hall, families: [fam('A'), fam('B')], people: [...a, ...b], relations: [{ familyA: 'A', familyB: 'B', type: 'together' }], seats: { ...sit(a, 'T03'), ...sit(b, 'T04') } });
     expect(near.relations[0]!.status).toBe('partly');
-    const far = checkPlan({ hall, families: [fam('A'), fam('B')], people: [...a, ...b], relations: [{ familyA: 'A', familyB: 'B', type: 'together' }], seats: { ...sit(a, 'T14'), ...sit(b, 'T40') } });
+    const far = checkPlan({ hall, families: [fam('A'), fam('B')], people: [...a, ...b], relations: [{ familyA: 'A', familyB: 'B', type: 'together' }], seats: { ...sit(a, 'T03'), ...sit(b, 'T06') } });
     expect(far.relations[0]!.status).toBe('broken');
     expect(far.violations[0]!.code).toBe('together-apart');
   });
@@ -85,33 +85,53 @@ describe('checkPlan', () => {
   it('catches over-capacity, a shared seat and a wheelchair taking two places', () => {
     const a = people('A', 9, [{ wheelchair: true }]); // 10 units
     const b = people('B', 1);
-    const r = checkPlan({ hall, families: [fam('A'), fam('B')], people: [...a, ...b], relations: [], seats: { ...sit(a, 'T37'), 'B-p1': { table: 'T37', seat: 2 } } });
+    const r = checkPlan({ hall, families: [fam('A'), fam('B')], people: [...a, ...b], relations: [], seats: { ...sit(a, 'T02'), 'B-p1': { table: 'T02', seat: 2 } } });
     expect(r.violations.map((v) => v.code).sort()).toEqual(['over-capacity', 'seat-taken']);
   });
 
   it('catches an elder alone, an elder at a cold table and a split small family', () => {
     const a = people('A', 3, [{ elder: true }]);
-    const r = checkPlan({ hall, families: [fam('A')], people: a, relations: [], seats: { 'A-p1': { table: 'T01', seat: 1 }, ...sit(a.slice(1), 'T14') } });
+    const r = checkPlan({ hall, families: [fam('A')], people: a, relations: [], seats: { 'A-p1': { table: 'T01', seat: 1 }, ...sit(a.slice(1), 'T03') } });
     expect(r.violations.map((v) => v.code)).toEqual(['small-family-split', 'elder-alone', 'elder-cold']);
   });
 
-  it('flags a wheelchair far from the doors but not one near a door', () => {
+  it('has no door rule for wheelchairs', () => {
     const a = people('A', 2, [{ wheelchair: true }]);
-    expect(checkPlan({ hall, families: [fam('A')], people: a, relations: [], seats: sit(a, 'T03') }).violations.map((v) => v.code)).toEqual(['wheelchair-far']);
-    expect(checkPlan({ hall, families: [fam('A')], people: a, relations: [], seats: sit(a, 'T37') }).violations).toEqual([]);
+    expect(checkPlan({ hall, families: [fam('A')], people: a, relations: [], seats: sit(a, 'T03') }).violations).toEqual([]);
+  });
+
+  it('flags empty tables in front of people sitting further back', () => {
+    const a = people('A', 3);
+    const r = checkPlan({ hall, families: [fam('A')], people: a, relations: [], seats: sit(a, 'T12') }); // row C
+    const empty = r.violations.find((v) => v.code === 'empty-front')!;
+    expect(empty.tables).toHaveLength(11); // rows A and B
+    expect(r.score).toBe(100 - 11 * 5);
+    const front = checkPlan({ hall, families: [fam('A')], people: a, relations: [], seats: sit(a, 'T06') });
+    expect(front.violations).toEqual([]);
+  });
+
+  it('flags a table shared by the bride\'s and the groom\'s side', () => {
+    const a = people('A', 3);
+    const b = people('B', 3);
+    const c = people('C', 3);
+    const families = [fam('A', { side: 'bride' }), fam('B', { side: 'groom' }), fam('C', { side: 'bride' })];
+    const mixed = checkPlan({ hall, families, people: [...a, ...b, ...c], relations: [], seats: { ...sit(a, 'T03'), ...sit(b, 'T03', 4), ...sit(c, 'T04') } });
+    expect(mixed.violations.map((v) => v.code)).toEqual(['mixed-side']);
+    const oneSide = checkPlan({ hall, families, people: [...a, ...b, ...c], relations: [], seats: { ...sit(a, 'T03'), ...sit(c, 'T03', 4), ...sit(b, 'T04') } });
+    expect(oneSide.violations).toEqual([]);
   });
 
   it('checks large families split over neighbouring tables about 60 / 40', () => {
     const a = people('A', 15);
-    const good = checkPlan({ hall, families: [fam('A')], people: a, relations: [], seats: { ...sit(a.slice(0, 9), 'T14'), ...sit(a.slice(9), 'T15') } });
+    const good = checkPlan({ hall, families: [fam('A')], people: a, relations: [], seats: { ...sit(a.slice(0, 9), 'T03'), ...sit(a.slice(9), 'T04') } });
     expect(good.violations).toEqual([]);
-    const lopsided = checkPlan({ hall, families: [fam('A')], people: a, relations: [], seats: { ...sit(a.slice(0, 10), 'T14'), ...sit(a.slice(10), 'T15') } });
+    const lopsided = checkPlan({ hall, families: [fam('A')], people: a, relations: [], seats: { ...sit(a.slice(0, 10), 'T03'), ...sit(a.slice(10), 'T04') } });
     expect(lopsided.violations.map((v) => v.code)).toEqual(['split-ratio']); // 10 / 5, and 5 < floor(0.4 * 15) = 6
-    const apart = checkPlan({ hall, families: [fam('A')], people: a, relations: [], seats: { ...sit(a.slice(0, 9), 'T14'), ...sit(a.slice(9), 'T40') } });
+    const apart = checkPlan({ hall, families: [fam('A')], people: a, relations: [], seats: { ...sit(a.slice(0, 9), 'T03'), ...sit(a.slice(9), 'T06') } });
     expect(apart.violations.map((v) => v.code)).toEqual(['large-family-far']);
   });
 
-  it('reports unseated people, people seated who are not coming, close families and side', () => {
+  it('reports unseated people, people seated who are not coming, and close families far from the stage', () => {
     const a = people('A', 2);
     const b = people('B', 2);
     const c = people('C', 1);
@@ -122,7 +142,7 @@ describe('checkPlan', () => {
       relations: [],
       seats: { ...sit(a, 'T35'), ...sit(b, 'T36') },
     });
-    expect(r.violations.map((v) => v.code)).toEqual(['not-coming-seated', 'not-coming-seated', 'unseated', 'close-far', 'wrong-side']);
+    expect(r.violations.map((v) => v.code)).toEqual(['not-coming-seated', 'not-coming-seated', 'empty-front', 'close-far', 'unseated']);
     expect(r.summary).toMatchObject({ familiesComing: 2, peopleComing: 3, seated: 2, unseated: 1 });
   });
 
@@ -154,7 +174,7 @@ describe('check handler', () => {
     });
     ddbMock.on(QueryCommand, { ExpressionAttributeValues: { ':pk': 'HALL#main' } }).resolves({ Items: toHallItems(hall) });
 
-    const res = await handler({ marriageId: 'm1', seats: { a1: { table: 'T14', seat: 1 }, b1: { table: 'T14', seat: 2 } } });
+    const res = await handler({ marriageId: 'm1', seats: { a1: { table: 'T03', seat: 1 }, b1: { table: 'T03', seat: 2 } } });
     expect(res).toMatchObject({ marriageId: 'm1', valid: false, score: 75, relationScore: 0 });
     expect(res.relations[0]).toMatchObject({ type: 'dislike', status: 'broken', familyA: { name: 'Rao' }, familyB: { name: 'Iyer' } });
   });
