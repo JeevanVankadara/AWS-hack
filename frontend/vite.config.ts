@@ -14,5 +14,8 @@ export default defineConfig({
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
+    // STATIC_SITE=1 (see deploy.sh): build plain files with one page shell for AWS Amplify Hosting.
+    // All data is loaded in the browser, so no server is needed.
+    ...(process.env["STATIC_SITE"] ? { spa: { enabled: true } } : {}),
   },
 });
