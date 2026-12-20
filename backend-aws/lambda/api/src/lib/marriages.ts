@@ -10,6 +10,7 @@ export function toMarriage(item: MarriageItem, now: Date = new Date()): Marriage
     groomName: item.groomName,
     date: item.date,
     status: marriageStatus(item.date, now),
+    seatingLocked: Boolean(item.seatingLocked),
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,
   };

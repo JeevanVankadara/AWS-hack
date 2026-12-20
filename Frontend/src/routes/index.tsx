@@ -3,11 +3,9 @@ import { ArrowRight, Link2, Sparkles, Users } from "lucide-react";
 import { useEffect } from "react";
 
 import { Logo } from "@/components/common";
-import { useDesign } from "@/components/design";
 import { HallPreview } from "@/components/floor-plan";
 import { Button } from "@/components/ui/button";
 import { currentUser, useApp } from "@/lib/store";
-import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -33,23 +31,21 @@ function Landing() {
   const app = useApp();
   const user = currentUser(app);
   const navigate = useNavigate();
-  const { design } = useDesign();
-  const split = design === "peacock" || design === "monsoon";
 
   useEffect(() => {
     if (user) void navigate({ to: "/marriages", replace: true });
   }, [user, navigate]);
 
   const copy = (
-    <div className={cn("flex flex-col gap-6", split ? "items-start text-left" : "items-center text-center")}>
+    <div className={"flex flex-col items-center gap-6 text-center"}>
       <p className="eyebrow">Wedding seating planner</p>
-      <h1 className={cn("heading text-balance text-5xl sm:text-6xl", split ? "lg:text-7xl" : "max-w-4xl lg:text-8xl")}>
+      <h1 className={"heading max-w-4xl text-balance text-5xl sm:text-6xl lg:text-8xl"}>
         Seat every family at the <span className="text-primary italic">right table</span>
       </h1>
-      <p className={cn("max-w-xl text-lg text-muted-foreground", !split && "mx-auto")}>
+      <p className={"mx-auto max-w-xl text-lg text-muted-foreground"}>
         Mandap plans the seating for your wedding hall. Families fill in their own details, and you get a plan for all 40 tables in one click.
       </p>
-      <div className={cn("flex flex-wrap gap-3", !split && "justify-center")}>
+      <div className={"flex flex-wrap justify-center gap-3"}>
         <Button asChild size="lg">
           <Link to="/signup">
             Sign up <ArrowRight />
@@ -83,17 +79,10 @@ function Landing() {
       </header>
 
       <main className="mx-auto w-full max-w-6xl px-4">
-        {split ? (
-          <section className="grid items-center gap-10 py-10 lg:grid-cols-[1fr_1.1fr] lg:py-16">
-            {copy}
-            {preview}
-          </section>
-        ) : (
-          <section className="py-10 lg:py-16">
-            {copy}
-            <div className="mx-auto mt-12 max-w-4xl">{preview}</div>
-          </section>
-        )}
+        <section className="py-10 lg:py-16">
+          {copy}
+          <div className="mx-auto mt-12 max-w-4xl">{preview}</div>
+        </section>
 
         <section className="grid gap-4 py-8 md:grid-cols-3" aria-label="How it works">
           {POINTS.map((p, i) => (

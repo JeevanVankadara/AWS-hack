@@ -80,6 +80,7 @@ function toMarriage(m: ApiMarriage, old: Marriage | undefined, myFamily?: Marria
     myFamily: myFamily !== undefined ? myFamily : (old?.myFamily ?? null),
     plans: old?.plans ?? [],
     planRun: old?.planRun ?? null,
+    seatingLocked: Boolean(m.seatingLocked),
     createdAt: m.createdAt,
   };
 }
@@ -799,6 +800,17 @@ export async function waitForPlan(marriageId: string, signal: AbortSignal): Prom
     return res.run;
   }
   return null;
+}
+
+/** Organiser locks or unlocks the seating. While locked, heads cannot change who is coming. */
+export async function setSeatingLocked(marriageId: string, locked: boolean): Promise<Result> {
+  try {
+    const res = await api<{ marriage: ApiMarriage }>("PUT", `/marriages/${marriageId}/lock`, { locked });
+    set((s) => ({ ...s, marriages: s.marriages.map((m) => (m.id === marriageId ? { ...m, seatingLocked: res.marriage.seatingLocked } : m)) }));
+    return { ok: true };
+  } catch (err) {
+    return apiFail(err);
+  }
 }
 
 /** Makes the draft on screen visible to the families. */

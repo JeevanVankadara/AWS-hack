@@ -78,6 +78,8 @@ export interface Marriage {
   plans: Plan[];
   /** Organiser only: whether the server is making a plan. */
   planRun: PlanRun | null;
+  /** The organiser locked the seating: heads cannot add or remove people, change RSVP or elder/wheelchair. */
+  seatingLocked: boolean;
   createdAt: string;
 }
 

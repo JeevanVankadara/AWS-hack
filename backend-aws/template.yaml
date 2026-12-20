@@ -660,6 +660,30 @@ Resources:
         EntryPoints:
           - src/handlers/plans/list.ts
 
+  LockSeatingFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/api/
+      Handler: lock.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AppTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /marriages/{marriageId}/lock
+            Method: PUT
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Target: es2022
+        Minify: true
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/marriages/lock.ts
+
   ApprovePlanFunction:
     Type: AWS::Serverless::Function
     Properties:

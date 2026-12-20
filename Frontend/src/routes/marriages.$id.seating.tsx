@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ChevronDown, CircleCheck, Download, GitCompareArrows, Loader2, PanelBottomOpen, Printer, RefreshCw, Smile, Sparkles, TriangleAlert, Undo2 } from "lucide-react";
+import { ChevronDown, CircleCheck, Download, GitCompareArrows, Loader2, Lock, PanelBottomOpen, Printer, RefreshCw, Smile, Sparkles, TriangleAlert, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -21,7 +21,7 @@ import { famColor } from "@/lib/format";
 import { planHappiness } from "@/lib/happiness";
 import { HALL, WARMTH_LABELS, doorLabel, getTable, seatCode } from "@/lib/hall";
 import { planOccupants } from "@/lib/occupants";
-import { approvePlan, approvedPlan, changedFamilies, generatePlan, latestPlan, marriageFamilies, marriageStats, undoDraft, waitForPlan } from "@/lib/store";
+import { approvePlan, approvedPlan, changedFamilies, generatePlan, latestPlan, marriageFamilies, marriageStats, setSeatingLocked, undoDraft, waitForPlan } from "@/lib/store";
 import type { Family, Plan } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -168,6 +168,17 @@ function Seating() {
               <Smile className="size-4" /> Happiness <span className="font-semibold text-foreground tabular-nums">{happiness.score}/100</span>
             </span>
           ) : null}
+        </div>
+        <div className="flex items-center gap-2" title="While locked, family heads cannot add or remove people, change RSVP or elder/wheelchair needs. You still can.">
+          <Switch
+            id="seating-lock"
+            checked={marriage.seatingLocked}
+            disabled={busy || generating}
+            onCheckedChange={(v) => void act(() => setSeatingLocked(id, v), v ? "Seating locked: families can no longer change who is coming" : "Seating unlocked: families can edit again")}
+          />
+          <Label htmlFor="seating-lock" className="flex items-center gap-1.5 font-normal">
+            <Lock className="size-4" /> Lock seating
+          </Label>
         </div>
         <div className="flex items-center gap-2">
           <Switch id="compare" checked={comparing} disabled={!canCompare} onCheckedChange={setCompare} />

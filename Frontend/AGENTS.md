@@ -32,6 +32,6 @@ use the editor.
 ## Project rules
 
 - **Data is a browser-side sample store** (`src/lib/store.ts`, saved in localStorage, seeded by `src/lib/seed.ts`). Why: the real backend is the user's own AWS API (Cognito + API Gateway), which is not connected here; store functions mirror its endpoints so they can be swapped for API calls.
-- **Designs are token sets**: each design is a `[data-design="..."]` block in `src/styles.css` (listed in `src/lib/designs.ts`). Why: every page must render in every design, so components use tokens and the `heading` / `surface` / `eyebrow` utilities, never per-design colours.
+- **One theme (Marigold) as tokens**: colours, fonts and radii live as CSS variables in `:root` in `src/styles.css`. Components use those tokens and the `heading` / `surface` / `eyebrow` utilities, never hard-coded colours.
 - **Seating rules live in `src/lib/solver.ts`** with the hall geometry in `src/lib/hall.ts`. Why: they are pure functions covered by `src/test/solver.test.ts`; change a rule and its test together.
 - **Signed-in pages read data through `useSession()` / `useMarriage()`** provided by the `marriages` layout routes. Why: the store only exists after the browser loads it, so pages never read it during server rendering.

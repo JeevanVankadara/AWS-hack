@@ -184,11 +184,14 @@ export function PersonDialog({
   person,
   open,
   onOpenChange,
+  needsLocked = false,
 }: {
   familyId: string;
   person: Person | null;
   open: boolean;
   onOpenChange: (o: boolean) => void;
+  /** The seating is locked: only the name can be changed. */
+  needsLocked?: boolean;
 }) {
   const [name, setName] = useState(person?.name ?? "");
   const [elder, setElder] = useState(person?.elder ?? false);
@@ -223,8 +226,16 @@ export function PersonDialog({
           <Field id="person-name" label="Name" error={error}>
             <Input id="person-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} aria-invalid={error ? true : undefined} autoFocus />
           </Field>
-          <YesNo id="person-elder" label="Elder?" checked={elder} onChange={setElder} />
-          <YesNo id="person-wheelchair" label="Uses a wheelchair?" checked={wheelchair} onChange={setWheelchair} />
+          {needsLocked ? (
+            <p className="rounded-md bg-secondary px-3 py-2 text-sm text-secondary-foreground">
+              The seating is locked, so only the name can be changed. Ask the organiser to change elder or wheelchair needs.
+            </p>
+          ) : (
+            <>
+              <YesNo id="person-elder" label="Elder?" checked={elder} onChange={setElder} />
+              <YesNo id="person-wheelchair" label="Uses a wheelchair?" checked={wheelchair} onChange={setWheelchair} />
+            </>
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel

@@ -33,6 +33,11 @@ interface MarriageFields {
   groomName: string;
   /** Wedding date, YYYY-MM-DD. */
   date: string;
+  /**
+   * Set by the organiser once the seating is final. While true, family heads cannot change how many
+   * people come (add or remove people, change RSVP) or their elder/wheelchair needs. Missing = unlocked.
+   */
+  seatingLocked?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -40,6 +45,7 @@ interface MarriageFields {
 /** A marriage as returned by the API. */
 export interface Marriage extends MarriageFields {
   status: MarriageStatus;
+  seatingLocked: boolean;
 }
 
 /** Body accepted by POST /marriages. */
