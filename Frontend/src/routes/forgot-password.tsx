@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { AuthLayout } from "@/components/auth-layout";
 import { Field, FormError } from "@/components/common";
+import { PasswordInput } from "@/components/password-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { parseAuthSearch } from "@/lib/search";
@@ -85,10 +86,10 @@ function Forgot() {
             <Input id="code" inputMode="numeric" maxLength={6} autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} aria-invalid={errors["code"] ? true : undefined} />
           </Field>
           <Field id="password" label="New password" error={errors["password"]} hint="At least 8 characters with a number and upper and lower case letters.">
-            <Input id="password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} aria-invalid={errors["password"] ? true : undefined} />
+            <PasswordInput id="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} aria-invalid={errors["password"] ? true : undefined} />
           </Field>
           <Field id="confirm" label="Confirm new password" error={errors["confirm"]}>
-            <Input id="confirm" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-invalid={errors["confirm"] ? true : undefined} />
+            <PasswordInput id="confirm" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-invalid={errors["confirm"] ? true : undefined} />
           </Field>
           <Button type="submit" size="lg">
             Reset password

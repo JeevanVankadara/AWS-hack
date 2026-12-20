@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 
 import { AuthLayout } from "@/components/auth-layout";
 import { Field, FormError } from "@/components/common";
+import { PasswordInput } from "@/components/password-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -83,7 +84,7 @@ function SignUp() {
           </RadioGroup>
         </fieldset>
         <Field id="password" label="Password" error={errors["password"]}>
-          <Input id="password" type="password" autoComplete="new-password" value={form.password} onChange={set("password")} aria-invalid={errors["password"] ? true : undefined} />
+          <PasswordInput id="password" autoComplete="new-password" value={form.password} onChange={set("password")} aria-invalid={errors["password"] ? true : undefined} />
           <ul className="mt-1 grid gap-1 text-xs" aria-label="Password rules">
             {PASSWORD_RULES.map((r) => {
               const ok = r.test(form.password);
@@ -98,7 +99,7 @@ function SignUp() {
           </ul>
         </Field>
         <Field id="confirm" label="Confirm password" error={errors["confirm"]}>
-          <Input id="confirm" type="password" autoComplete="new-password" value={form.confirm} onChange={set("confirm")} aria-invalid={errors["confirm"] ? true : undefined} />
+          <PasswordInput id="confirm" autoComplete="new-password" value={form.confirm} onChange={set("confirm")} aria-invalid={errors["confirm"] ? true : undefined} />
         </Field>
         <Button type="submit" size="lg" disabled={busy}>
           {busy ? "Creating account…" : "Create account"}

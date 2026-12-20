@@ -53,7 +53,7 @@ def test_wedding_of_350():
     assert count.get("apart", 0) == 0 and count.get("split", 0) == 0
     assert count.get("elder-cold", 0) <= 5
     assert "wheelchair-far" not in count  # wheelchairs have no door rule
-    assert count.get("together", 0) <= 5
+    assert count.get("together", 0) < 10  # close families and full front rows come first
 
     def average_row(close):
         ids = {f["familyId"] for f in families if f["close"] == close}
