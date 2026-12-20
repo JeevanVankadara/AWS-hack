@@ -1,8 +1,8 @@
 import { getTable } from "./hall";
 import type { Family, Person, Plan, Relation } from "./types";
 
-/** How much each wish counts. The same order of importance as the solver's problems. */
-const WISH = { apart: 10, seated: 6, wheelchair: 5, elder: 4, near: 3, whole: 2, stage: 2 };
+/** How much each wish counts: the points the rule checker takes off (PENALTY in backend-aws/lambda/api/src/lib/rules.ts). */
+const WISH = { stage: 8, seated: 6, apart: 4, near: 3, elder: 2, whole: 2 };
 
 /** Close families should sit in rows A-C, as in the rule checker on the server. */
 const STAGE_MAX_ROW = 2;
@@ -16,8 +16,8 @@ export interface Happiness {
 
 /**
  * How happy people should be with a plan. A family scores the share of its wishes that came true:
- * a seat for everyone, sitting as one family, warm elders, wheelchairs near a door, close family near
- * the stage, and being near or away from the families the organiser marked.
+ * close family near the stage, a seat for everyone, being away from or near the families the organiser
+ * marked, warm elders, and sitting as one family.
  * Null when nobody is coming.
  */
 export function planHappiness(
@@ -51,7 +51,6 @@ export function planHappiness(
       wish(WISH.whole, broken.has(`split-${f.familyId}`) ? 0 : 1);
       for (const p of seated) {
         if (p.elder) wish(WISH.elder, broken.has(`elder-${p.personId}`) ? 0 : 1);
-        if (p.wheelchair) wish(WISH.wheelchair, broken.has(`wheel-${p.personId}`) ? 0 : 1);
       }
       if (f.close) {
         const near = seated.filter((p) => (getTable(plan.seats[p.personId]?.table ?? "")?.rowIndex ?? Infinity) <= STAGE_MAX_ROW);

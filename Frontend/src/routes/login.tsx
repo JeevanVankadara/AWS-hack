@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import { AuthLayout } from "@/components/auth-layout";
 import { Field, FormError } from "@/components/common";
+import { PasswordInput } from "@/components/password-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { parseAuthSearch } from "@/lib/search";
@@ -81,7 +82,7 @@ function Login() {
           <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={errors["email"] ? true : undefined} />
         </Field>
         <Field id="password" label="Password" error={errors["password"]}>
-          <Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} aria-invalid={errors["password"] ? true : undefined} />
+          <PasswordInput id="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} aria-invalid={errors["password"] ? true : undefined} />
         </Field>
         <Button type="submit" size="lg" disabled={!app || busy}>
           {busy ? "Logging in…" : "Log in"}

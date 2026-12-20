@@ -29,8 +29,15 @@ describe("happiness", () => {
     const seats = { a: "T01", b: "T02" };
     expect(planHappiness(plan(seats), families, people, [dislike])?.score).toBe(100);
     const h = planHappiness(plan(seats, [["apart", "apart-A|B"]]), families, people, [dislike]);
-    expect(h?.families.get("A")).toBe(44); // 8 of 18
-    expect(h?.families.get("B")).toBe(44);
+    expect(h?.families.get("A")).toBe(67); // 8 of 12
+    expect(h?.families.get("B")).toBe(67);
+  });
+
+  it("has no door wish for wheelchair users, like the solver", () => {
+    const people = [person("a", "A", { wheelchair: true }), person("b", "B")];
+    const families = [family("A"), family("B")];
+    const h = planHappiness(plan({ a: "T01", b: "T01" }, [["split", "split-A"]]), families, people, []);
+    expect(h?.families.get("A")).toBe(75); // 6 of 8, as for anyone else
   });
 
   it("is 0 for a family without seats, and averages over people, not families", () => {
@@ -43,7 +50,7 @@ describe("happiness", () => {
   it("counts a close family far from the stage, and ignores families not coming", () => {
     const families = [family("A", { close: true }), family("B", { rsvp: "no" })];
     const h = planHappiness(plan({ a: "T40" }), families, [person("a", "A"), person("b", "B")], [dislike]);
-    expect(h?.score).toBe(80); // 8 of 10
+    expect(h?.score).toBe(50); // 8 of 16
     expect(h?.families.has("B")).toBe(false);
     expect(planHappiness(plan({}), [families[1]!], [], [])).toBeNull();
   });
