@@ -7,6 +7,10 @@ Parameters:
     Type: CommaDelimitedList
     Default: http://localhost:5173,http://localhost:8080,http://localhost:3000
     Description: Frontend origins allowed by CORS (comma separated). Add the Amplify URL after it is created.
+  SiteUrl:
+    Type: String
+    Default: https://mandap.d1hfca6a5w2jnt.amplifyapp.com
+    Description: Address of the website, without a slash at the end. Emails load the logo from it.
 
 Globals:
   Function:
@@ -71,6 +75,30 @@ Resources:
         AccessToken: hours
         IdToken: hours
         RefreshToken: days
+
+  # Cognito calls this before it sends an email with a code, so the email looks like the website.
+  CustomMessageFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/api/
+      Handler: custom-message.handler
+      Environment:
+        Variables:
+          SITE_URL: !Ref SiteUrl
+      Events:
+        Email:
+          Type: Cognito
+          Properties:
+            UserPool: !Ref UserPool
+            Trigger: CustomMessage
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Target: es2022
+        Minify: true
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/auth/custom-message.ts
 
   # ---------- Data ----------
   AppTable:
